@@ -214,11 +214,19 @@ export function NormalTransferView({
             </div>
 
             {busy && (
-              <div className="notice notice-warn row" aria-live="polite">
-                <Skeleton width="14px" height="14px" />
-                <span>
-                  Awaiting signature and Stellar Testnet settlement confirmation...
-                </span>
+              <div className="stack-sm" aria-live="polite">
+                <div className="lifecycle-steps">
+                  <div className="lifecycle-step is-done">01 Prepared</div>
+                  <div className="lifecycle-step is-active">02 Authorizing</div>
+                  <div className="lifecycle-step is-active">03 Submitting</div>
+                  <div className="lifecycle-step">04 Settled</div>
+                </div>
+                <div className="notice notice-warn row">
+                  <Skeleton width="14px" height="14px" />
+                  <span>
+                    Awaiting signature and Stellar Testnet settlement confirmation...
+                  </span>
+                </div>
               </div>
             )}
 

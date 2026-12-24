@@ -806,3 +806,304 @@ a:hover {
     padding: 18px 16px 116px;
   }
 }
+
+/* ==========================================================================
+   Purposeful Motion (Honors prefers-reduced-motion)
+   ========================================================================== */
+
+@keyframes editorial-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes path-signal {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes balance-flash {
+  0% {
+    color: var(--accent-brass);
+  }
+  100% {
+    color: var(--text-primary);
+  }
+}
+
+.enter-1 {
+  animation: editorial-enter 0.42s ease-out both;
+}
+
+.enter-2 {
+  animation: editorial-enter 0.48s ease-out 0.08s both;
+}
+
+.enter-3 {
+  animation: editorial-enter 0.52s ease-out 0.16s both;
+}
+
+.balance-updated {
+  animation: balance-flash 0.9s ease-out;
+}
+
+.svg-flow-active {
+  stroke-dasharray: 6 6;
+  animation: path-signal 1.15s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-1,
+  .enter-2,
+  .enter-3,
+  .balance-updated,
+  .svg-flow-active {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   Editorial Sections, Hero Visual & Interactive Security Explainer
+   ========================================================================== */
+
+.editorial-section {
+  padding-top: 64px;
+  margin-top: 64px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.section-header-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 32px;
+  align-items: end;
+  margin-bottom: 28px;
+}
+
+.hero-schematic {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+}
+
+.hero-schematic-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.explainer-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.explainer-tab {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-sans);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.explainer-tab:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-raised);
+}
+
+.explainer-tab.is-active {
+  border-color: var(--accent-brass-border);
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.explainer-tab.is-active.is-restricted {
+  border-color: var(--status-restricted-border);
+}
+
+.explainer-tab-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.explainer-tab.is-active .explainer-tab-num {
+  color: var(--accent-brass);
+}
+
+.explainer-tab.is-active.is-restricted .explainer-tab-num {
+  color: #e3948f;
+}
+
+.explainer-tab-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.explainer-stage {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 24px;
+}
+
+.explainer-svg-wrap {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-input);
+  padding: 16px;
+}
+
+.explainer-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* Product Brief & Evidence Ledger */
+.brief-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 40px;
+  align-items: start;
+}
+
+.brief-item {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.brief-item:first-child {
+  padding-top: 0;
+}
+
+.brief-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* Dashboard Financial Typography & Lifecycle Progress */
+.balance-decimal {
+  font-size: 0.58em;
+  color: var(--text-secondary);
+}
+
+.lifecycle-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lifecycle-step {
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-input);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lifecycle-step.is-active {
+  border-color: var(--accent-brass-border);
+  background-color: var(--accent-brass-tint);
+  color: #edd08c;
+}
+
+.lifecycle-step.is-done {
+  border-color: var(--status-verified-border);
+  background-color: var(--status-verified-tint);
+  color: #8fd0a6;
+}
+
+/* Timelock Progress Bar */
+.timelock-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+
+.timelock-fill {
+  height: 100%;
+  background-color: var(--accent-brass);
+  transition: width 0.35s ease;
+}
+
+/* Judge Verification Sequence Checklist */
+.judge-seq-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.judge-seq-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-input);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .section-header-split,
+  .explainer-detail-grid,
+  .brief-grid,
+  .judge-seq-list {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .explainer-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lifecycle-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .editorial-section {
+    padding-top: 44px;
+    margin-top: 44px;
+  }
+  .explainer-tabs {
+    grid-template-columns: 1fr;
+  }
+  .explainer-stage {
+    padding: 16px;
+  }
+}

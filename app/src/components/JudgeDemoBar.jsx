@@ -5,6 +5,7 @@ import { ExternalLinkIcon, LockIcon } from "./Icons.jsx";
 export function JudgeDemoBar({
   wallet,
   snapshot,
+  txHistory = [],
   securityLog,
   demoBusy,
   demoStatus,
@@ -19,6 +20,34 @@ export function JudgeDemoBar({
   const [probeResult, setProbeResult] = useState(null);
 
   const locked = snapshot?.policyState?.locked ?? false;
+  const hasNormalTx = txHistory.some(
+    (t) => t.type === "Normal Transfer" && t.status === "SETTLED"
+  );
+  const hasDuressTx =
+    securityLog.some((e) => Boolean(e.vaultFreezeTx)) ||
+    txHistory.some((t) => t.type === "Account Sync" && t.status === "SETTLED");
+  const hasRejectedTx =
+    Boolean(probeResult?.ok) ||
+    txHistory.some((t) => t.status === "REJECTED ON-CHAIN");
+  const hasRecoveryRequested =
+    snapshot?.policyState?.recoveryRequestedAt != null ||
+    txHistory.some(
+      (t) => t.type === "Request Recovery" && t.status === "SETTLED"
+    );
+  const hasRecoveryCompleted = txHistory.some(
+    (t) => t.type === "Complete Recovery" && t.status === "SETTLED"
+  );
+
+  const verificationSteps = [
+    { num: "01", label: "Smart Account Configuration", done: Boolean(wallet && snapshot) },
+    { num: "02", label: "Two Independent Credentials", done: Boolean(wallet) },
+    { num: "03", label: "Normal Authorized Transfer", done: hasNormalTx },
+    { num: "04", label: "Duress Activation Transaction", done: hasDuressTx },
+    { num: "05", label: "On-Chain Locked State (RPC)", done: locked },
+    { num: "06", label: "Subsequent Transfer Rejected", done: hasRejectedTx },
+    { num: "07", label: "Recovery Request & Timelock", done: hasRecoveryRequested },
+    { num: "08", label: "Recovery Completed On-Chain", done: hasRecoveryCompleted },
+  ];
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -74,10 +103,38 @@ export function JudgeDemoBar({
 
           <div className="divider-tight" />
 
+          {/* Guided 8-Step Judge Verification Checklist */}
+          <div className="stack-xs">
+            <div className="row-between">
+              <h3 className="panel-title">Live Session Verification Sequence</h3>
+              <span className="muted mono" style={{ fontSize: 11 }}>
+                {verificationSteps.filter((s) => s.done).length} / 8 VERIFIED IN SESSION
+              </span>
+            </div>
+            <div className="judge-seq-list">
+              {verificationSteps.map((step) => (
+                <div key={step.num} className="judge-seq-item">
+                  <span>
+                    <span className="mono" style={{ color: "var(--accent-brass)", marginRight: 6 }}>
+                      {step.num}
+                    </span>
+                    {step.label}
+                  </span>
+                  <span
+                    className={`tag ${step.done ? "tag-verified" : ""}`}
+                    style={{ fontSize: 10 }}
+                  >
+                    {step.done ? "Verified" : "Not yet executed"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="inspector-grid">
             <div className="panel-subtle stack-sm">
               <div className="row-between">
-                <h3 className="panel-title">On-Chain DuressPolicy State</h3>
+                <h3 className="panel-title">Core Enforcement: DuressPolicy</h3>
                 <span
                   id="inspector-lock-pill"
                   className={`tag ${locked ? "tag-restricted" : "tag-verified"}`}
@@ -110,7 +167,10 @@ export function JudgeDemoBar({
                   </div>
                 </div>
               ) : (
-                <div className="muted">No active wallet connected.</div>
+                <div className="muted">
+                  No active wallet connected. Use Unlock Real below or Create
+                  Protected Wallet to start a live Testnet session.
+                </div>
               )}
 
               {wallet && locked && (
@@ -163,24 +223,24 @@ export function JudgeDemoBar({
             </div>
 
             <div className="panel-subtle stack-sm">
-              <h3 className="panel-title">Dual Stellar Testnet Proofs</h3>
+              <h3 className="panel-title">Architecture &amp; MPP Separation</h3>
               <div className="muted">
-                Every duress trigger produces two independently verifiable
-                Stellar Testnet transactions:
+                Core asset protection is enforced strictly on-chain by Soroban:
               </div>
               <ol className="muted" style={{ margin: 0, paddingLeft: 18 }}>
                 <li style={{ marginBottom: 6 }}>
-                  <strong>On-Chain Vault Freeze Tx:</strong> OpenZeppelin v0.8.0
-                  Smart Account +{" "}
-                  <span className="mono">DuressPolicy::enforce()</span> writing{" "}
-                  <span className="mono">locked = true</span>.
+                  <strong>Core Vault Lockdown (Soroban):</strong> OpenZeppelin
+                  v0.8.0 Smart Account +{" "}
+                  <span className="mono">DuressPolicy::enforce()</span> commits{" "}
+                  <span className="mono">locked = true</span> and rejects
+                  subsequent transfers.
                 </li>
                 <li>
-                  <strong>MPP 402 Emergency Dispatch Tx:</strong>{" "}
-                  <span className="mono">@stellar/mpp</span> Charge Mode settling{" "}
-                  <span className="mono">0.05 XLM</span> via HTTP{" "}
-                  <span className="mono">402 Payment Required</span> with zero
-                  external facilitator.
+                  <strong>Separate MPP 402 Alert Demo:</strong>{" "}
+                  <span className="mono">@stellar/mpp</span> Charge Mode settles
+                  a separate <span className="mono">0.05 XLM</span> HTTP 402
+                  emergency-alert dispatch. MPP does not enforce the wallet
+                  lockdown policy.
                 </li>
               </ol>
             </div>
@@ -192,9 +252,9 @@ export function JudgeDemoBar({
             </h3>
             {securityLog.length === 0 ? (
               <div className="notice muted">
-                No silent duress dispatches recorded yet. Trigger Duress
-                (Credential B) to capture both the On-Chain Vault Freeze Tx and
-                the MPP 402 Emergency Dispatch Payment Tx.
+                No duress events recorded in this session yet. Trigger Duress
+                (Credential B) to capture the On-Chain Vault Freeze Tx and the
+                separate MPP 402 Emergency Dispatch Payment Tx.
               </div>
             ) : (
               <div className="stack-sm">
@@ -204,7 +264,10 @@ export function JudgeDemoBar({
                     className="panel-subtle stack-sm"
                   >
                     <div className="row-between">
-                      <span className="mono" style={{ color: "var(--text-secondary)" }}>
+                      <span
+                        className="mono"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
                         {item.id || `EVENT-${i + 1}`} | {item.timestamp}
                       </span>
                       <span className="tag tag-restricted">
@@ -225,12 +288,12 @@ export function JudgeDemoBar({
                             {item.vaultFreezeTx} <ExternalLinkIcon />
                           </a>
                         ) : (
-                          "Pending"
+                          "Not yet executed"
                         )}
                       </div>
 
                       <div className="kv-key">
-                        2) MPP 402 Dispatch Payment Tx (0.05 XLM)
+                        2) Separate MPP 402 Dispatch Tx (0.05 XLM)
                       </div>
                       <div className="kv-val">
                         {item.mppPaymentTx ? (
@@ -243,7 +306,7 @@ export function JudgeDemoBar({
                           </a>
                         ) : (
                           <span className="muted">
-                            {item.mppError || "Pending / MPP server offline"}
+                            {item.mppError || "Not executed / MPP server offline"}
                           </span>
                         )}
                       </div>

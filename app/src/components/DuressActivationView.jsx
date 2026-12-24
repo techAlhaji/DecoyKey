@@ -124,9 +124,17 @@ export function DuressActivationView({
         )}
 
         {progress && (
-          <div className="notice notice-warn row" aria-live="polite">
-            <Skeleton width="14px" height="14px" />
-            <span>{progress}</span>
+          <div className="stack-sm" aria-live="polite">
+            <div className="lifecycle-steps">
+              <div className="lifecycle-step is-done">01 Prepared</div>
+              <div className="lifecycle-step is-active">02 Duress Auth</div>
+              <div className="lifecycle-step is-active">03 Settling Tx</div>
+              <div className="lifecycle-step">04 RPC Verified</div>
+            </div>
+            <div className="notice notice-warn row">
+              <Skeleton width="14px" height="14px" />
+              <span>{progress}</span>
+            </div>
           </div>
         )}
 

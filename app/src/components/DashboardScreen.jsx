@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   CONFIG,
   explorerContractUrl,
@@ -7,6 +7,15 @@ import {
 } from "../config.js";
 import { ExternalLinkIcon, RefreshIcon } from "./Icons.jsx";
 import { Skeleton } from "./Skeleton.jsx";
+
+function formatBalanceParts(balanceStr) {
+  const raw = String(balanceStr || "0");
+  const [whole, frac] = raw.split(".");
+  return {
+    whole: whole || "0",
+    frac: frac ? `.${frac}` : ".00",
+  };
+}
 
 /**
  * Zero-Giveaway Wallet Dashboard:
@@ -26,8 +35,36 @@ export function DashboardScreen({
   onOpenRecovery,
   onDisconnect,
 }) {
+  const [copied, setCopied] = useState(false);
+  const [balanceFlash, setBalanceFlash] = useState(false);
+  const prevBalanceRef = useRef(snapshot?.balanceXlm);
+
+  useEffect(() => {
+    if (
+      snapshot?.balanceXlm != null &&
+      prevBalanceRef.current != null &&
+      snapshot.balanceXlm !== prevBalanceRef.current
+    ) {
+      setBalanceFlash(true);
+      const t = setTimeout(() => setBalanceFlash(false), 900);
+      prevBalanceRef.current = snapshot.balanceXlm;
+      return () => clearTimeout(t);
+    }
+    prevBalanceRef.current = snapshot?.balanceXlm;
+  }, [snapshot?.balanceXlm]);
+
+  async function handleCopyAddress() {
+    try {
+      await navigator.clipboard.writeText(wallet.contractId);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  }
+
+  const { whole, frac } = formatBalanceParts(snapshot?.balanceXlm);
+
   return (
-    <div className="dashboard-grid">
+    <div className="dashboard-grid enter-1">
       {/* Primary Left Column: Balance Ledger & Recent Activity */}
       <div className="stack-lg">
         <section className="balance-block" aria-label="Account balance">
@@ -49,12 +86,16 @@ export function DashboardScreen({
             </div>
           </div>
 
-          <div id="wallet-balance" className="balance-figure">
+          <div
+            id="wallet-balance"
+            className={`balance-figure ${balanceFlash ? "balance-updated" : ""}`}
+          >
             {loading && !snapshot ? (
-              <Skeleton width={180} height={42} />
+              <Skeleton width={200} height={44} />
             ) : (
               <>
-                {snapshot ? snapshot.balanceXlm : "0"}
+                {whole}
+                <span className="balance-decimal">{frac}</span>
                 <span className="balance-unit">XLM</span>
               </>
             )}
@@ -71,6 +112,14 @@ export function DashboardScreen({
               {wallet.contractId}
               <ExternalLinkIcon size={12} />
             </a>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={handleCopyAddress}
+              style={{ minHeight: 26, padding: "0 8px", fontSize: 11 }}
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
           </div>
 
           <div className="row">
@@ -167,12 +216,16 @@ export function DashboardScreen({
           <div className="kv-table">
             <div className="kv-key">Network</div>
             <div className="kv-val">Stellar Testnet</div>
+            <div className="kv-key">Account Standard</div>
+            <div className="kv-val">OpenZeppelin v0.8.0</div>
             <div className="kv-key">Latest Ledger</div>
             <div className="kv-val">
               {loading && !snapshot ? (
                 <Skeleton width={90} height={14} />
+              ) : snapshot?.latestLedger ? (
+                `#${snapshot.latestLedger}`
               ) : (
-                snapshot?.latestLedger ?? "Pending"
+                "Pending"
               )}
             </div>
             <div className="kv-key">Policy Contract</div>
@@ -214,6 +267,12 @@ export function DashboardScreen({
                 8,
                 6
               )}
+            </div>
+            <div className="kv-key">Recovery Delay</div>
+            <div className="kv-val">
+              {snapshot?.policyState?.recoveryDelayLedgers ??
+                CONFIG.defaultRecoveryDelayLedgers}{" "}
+              ledgers
             </div>
           </div>
         </div>

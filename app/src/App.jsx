@@ -406,6 +406,7 @@ export function App() {
       <JudgeDemoBar
         wallet={wallet}
         snapshot={snapshot}
+        txHistory={txHistory}
         securityLog={securityLog}
         demoBusy={demoBusy}
         demoStatus={demoStatus}

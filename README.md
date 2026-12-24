@@ -64,7 +64,7 @@ flowchart TB
 - **Atomic Dual-Signer Constructor:** Both WebAuthn credentials and `DuressPolicy` are installed atomically in `__constructor`, avoiding `SmartAccountKit.connectWallet()`'s single-signer constructor constraint and eliminating any post-birth window where `add_signer` or `approve` could be abused.
 - **On-Chain Default-Deny on Admin Operations:** `DuressPolicy::enforce()` unconditionally rejects `contract == smart_account` (`remove_policy`, `add_context_rule`, `remove_context_rule`, `update_context_rule_*`, `add_signer`, `upgrade`, `execute`), contract deployments, and `approve` even while unlocked.
 - **Frontend vs. On-Chain Enforcement:** Disabling transfer buttons in the locked UI is purely a UX convenience; the smart contract itself enforces every transfer, admin, and timelock restriction.
-- **Zero-Giveaway UI & Design System:** The frontend uses a custom private-vault fintech design system (`Newsreader`, `IBM Plex Sans`, and `IBM Plex Mono`, custom inline SVG icons, skeleton loaders for async RPC states, keyboard-accessible dialogs, and responsive layouts verified across `375px` to `1440px`). The main wallet view remains visually neutral when locked; authoritative on-chain lock status and dual Testnet proofs (Vault Freeze Tx + HTTP 402 MPP Charge Tx) appear exclusively inside the discreet **Judge Demo Bar -> Inspect Silent Security Log** drawer. Built-in **Terms of Service** and **Privacy Policy** pages are accessible from the site footer.
+- **Zero-Giveaway UI & Design System:** The frontend uses a custom private-vault editorial fintech design system (`Newsreader`, `IBM Plex Sans`, and `IBM Plex Mono`, custom inline SVG schematics and icons, an interactive 4-stage Security Architecture Explainer, a Verified Testnet Execution Record, skeleton loaders, real transaction lifecycle indicators, live ledger timelock progress, keyboard-accessible dialogs, and responsive layouts verified across `375px` to `1440px`). The main wallet view remains visually neutral when locked; authoritative on-chain lock status, a live 8-step Judge Verification Sequence, and dual Testnet proofs (Core Soroban Vault Freeze Tx + separate HTTP 402 MPP Charge Alert Demo) appear exclusively inside the discreet **Judge Demo Bar -> Inspect Silent Security Log** drawer. Built-in **Terms of Service** and **Privacy Policy** pages are accessible from the site footer.
 
 ---
 
@@ -112,19 +112,19 @@ All addresses and transaction hashes below are **Stellar Testnet** (`Test SDF Ne
 
 ## Screenshots
 
-### Redesigned Interface (Desktop, Mobile & Silent Security Inspector)
+### Redesigned Interface (Hero, Interactive Explainer, Evidence & Inspector)
 
-| Welcome (1440px Desktop) | Wallet Creation (Atomic Dual-Passkey Stepper) |
+| Hero & Dual-Credential Boundary (1440px) | Interactive Architecture Model (Restricted State) |
 |---|---|
-| ![Welcome Screen](docs/screenshots/01-welcome.png) | ![Wallet Creation Screen](docs/screenshots/02-create-wallet.png) |
+| ![Welcome Screen](docs/screenshots/01-welcome.png) | ![Interactive Architecture Model](docs/screenshots/11-explainer-restricted.png) |
 
-| Silent Security Inspector & Dual Proofs | Terms of Service |
+| Silent Security Inspector & 8-Step Judge Sequence | Verified Testnet Execution Record |
 |---|---|
-| ![Silent Security Inspector](docs/screenshots/09-inspector-drawer.png) | ![Terms of Service](docs/screenshots/10-terms-of-service.png) |
+| ![Silent Security Inspector](docs/screenshots/09-inspector-drawer.png) | ![Verified Testnet Execution Record](docs/screenshots/12-evidence-ledger.png) |
 
-| Welcome (390px Mobile) | |
+| Wallet Creation (Atomic Dual-Passkey Stepper) | Welcome (390px Mobile) |
 |---|---|
-| ![Welcome Mobile](docs/screenshots/08-welcome-mobile.png) | |
+| ![Wallet Creation Screen](docs/screenshots/02-create-wallet.png) | ![Welcome Mobile](docs/screenshots/08-welcome-mobile.png) |
 
 ### Live Testnet Flow Evidence (Stage 2 E2E)
 

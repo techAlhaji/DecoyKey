@@ -218,6 +218,32 @@ export function RecoveryView({
           )}
         </div>
 
+        {unlockLedger != null && delayLedgers > 0 && (
+          <div className="stack-xs" aria-label="On-chain timelock progress">
+            <div className="row-between muted mono" style={{ fontSize: 11 }}>
+              <span>TIMELOCK PROGRESS (LIVE LEDGERS)</span>
+              <span>
+                {Math.min(delayLedgers, Math.max(0, liveLedger - requestedAt))}{" "}
+                / {delayLedgers} ledgers
+              </span>
+            </div>
+            <div className="timelock-track">
+              <div
+                className="timelock-fill"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      ((liveLedger - requestedAt) / delayLedgers) * 100
+                    )
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="divider-tight" />
 
         {error && (
