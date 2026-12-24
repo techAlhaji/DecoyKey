@@ -5,7 +5,7 @@ import { DashboardScreen } from "./components/DashboardScreen.jsx";
 import { NormalTransferView } from "./components/NormalTransferView.jsx";
 import { DuressActivationView } from "./components/DuressActivationView.jsx";
 import { RecoveryView } from "./components/RecoveryView.jsx";
-import { fetchWalletSnapshot } from "./lib/stellar.js";
+import { fetchWalletSnapshot, verifySavedWalletOnChain } from "./lib/stellar.js";
 import {
   appendTxRecord,
   clearWalletSession,
@@ -46,9 +46,22 @@ export function App() {
 
   async function handleReconnect() {
     if (!savedWallet) return;
-    setWallet(savedWallet);
-    setScreen("dashboard");
-    await refreshSnapshot(savedWallet.contractId);
+    setLoading(true);
+    setGlobalError("");
+    try {
+      const verifiedSnapshot = await verifySavedWalletOnChain(savedWallet);
+      setWallet(savedWallet);
+      setSnapshot(verifiedSnapshot);
+      setScreen("dashboard");
+    } catch (err) {
+      setWallet(null);
+      setSnapshot(null);
+      setGlobalError(
+        `Saved wallet failed on-chain verification: ${err?.message || String(err)}`
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   function handleCreated(walletMeta, initialSnapshot, initialTxs) {
@@ -120,6 +133,7 @@ export function App() {
         {screen === "welcome" && (
           <WelcomeScreen
             savedWallet={savedWallet}
+            reconnecting={loading}
             onCreateNew={() => {
               setGlobalError("");
               setScreen("create");

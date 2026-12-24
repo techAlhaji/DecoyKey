@@ -29,7 +29,29 @@ export function RecoveryView({
   const remainingLedgers =
     unlockLedger != null ? Math.max(0, unlockLedger - liveLedger) : null;
 
-  // Poll live Testnet ledger while a recovery timelock is counting down.
+  // Clear secret from memory on unmount.
+  useEffect(() => {
+    return () => {
+      setRecoverySecret("");
+    };
+  }, []);
+
+  function handleBack() {
+    setRecoverySecret("");
+    onBack();
+  }
+
+  function handleClearSecret() {
+    setRecoverySecret("");
+    setError("");
+  }
+
+  function isAuthMismatchError(msg) {
+    return (
+      msg.includes("Invalid Stellar secret key") ||
+      msg.includes("does not match the on-chain recovery address")
+    );
+  }
   useEffect(() => {
     setLiveLedger(snapshot?.latestLedger || 0);
   }, [snapshot?.latestLedger]);
@@ -71,7 +93,13 @@ export function RecoveryView({
       });
       onStateUpdated(nextSnap);
     } catch (err) {
-      setError(err?.message || String(err));
+      const msg = err?.message || String(err);
+      if (isAuthMismatchError(msg)) {
+        setRecoverySecret("");
+        setError(`${msg} The entered secret has been cleared.`);
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }
@@ -103,11 +131,16 @@ export function RecoveryView({
     } catch (err) {
       const msg = err?.message || String(err);
       const isTimelock = msg.includes("#13") || msg.includes("Error(Contract, #13)");
-      setError(
-        isTimelock
-          ? `Rejected on-chain: Timelock has not elapsed yet (${msg}).`
-          : msg
-      );
+      if (isAuthMismatchError(msg)) {
+        setRecoverySecret("");
+        setError(`${msg} The entered secret has been cleared.`);
+      } else if (isTimelock) {
+        setError(
+          `Rejected on-chain: Timelock has not elapsed yet (${msg}). Your secret remains ready in memory for retry once the timelock elapses, or click Clear Secret.`
+        );
+      } else {
+        setError(msg);
+      }
       onRecordTx({
         type: "Complete Recovery Attempt",
         status: "REJECTED ON-CHAIN",
@@ -128,7 +161,7 @@ export function RecoveryView({
             cannot initiate transfers or alter account rules.
           </p>
         </div>
-        <button className="btn btn-ghost" onClick={onBack} disabled={busy}>
+        <button className="btn btn-ghost" onClick={handleBack} disabled={busy}>
           Back to Dashboard
         </button>
       </div>
@@ -229,6 +262,16 @@ export function RecoveryView({
                   : remainingLedgers > 0
                   ? `Complete Recovery (Early — ${remainingLedgers} ledgers left)`
                   : "2. Complete Recovery On-Chain"}
+              </button>
+            )}
+            {recoverySecret && (
+              <button
+                id="btn-clear-recovery-secret"
+                className="btn"
+                onClick={handleClearSecret}
+                disabled={busy}
+              >
+                Clear Secret
               </button>
             )}
           </div>

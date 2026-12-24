@@ -1,7 +1,12 @@
 import React from "react";
 import { truncateMiddle } from "../config.js";
 
-export function WelcomeScreen({ savedWallet, onCreateNew, onReconnect }) {
+export function WelcomeScreen({
+  savedWallet,
+  reconnecting = false,
+  onCreateNew,
+  onReconnect,
+}) {
   return (
     <div className="welcome-wrap">
       <div className="card">
@@ -27,6 +32,7 @@ export function WelcomeScreen({ savedWallet, onCreateNew, onReconnect }) {
             id="btn-create-wallet"
             className="btn btn-primary"
             onClick={onCreateNew}
+            disabled={reconnecting}
           >
             Create Protected Wallet
           </button>
@@ -36,8 +42,11 @@ export function WelcomeScreen({ savedWallet, onCreateNew, onReconnect }) {
               id="btn-connect-existing"
               className="btn"
               onClick={onReconnect}
+              disabled={reconnecting}
             >
-              Reconnect Saved Demo Wallet ({truncateMiddle(savedWallet.contractId, 6, 5)})
+              {reconnecting
+                ? "Verifying Saved Wallet On-Chain…"
+                : `Reconnect Saved Demo Wallet (${truncateMiddle(savedWallet.contractId, 6, 5)})`}
             </button>
           )}
         </div>

@@ -20,6 +20,7 @@ import {
 import { CONFIG } from "../config.js";
 import {
   base64UrlToBytes,
+  bytesToHex,
   hexToBytes,
   makeWebAuthnAuthDigestSigner,
 } from "./webauthn.js";
@@ -335,6 +336,8 @@ export async function fetchWalletSnapshot(contractId) {
     latestLedger,
     policyState: {
       contextRuleId: Number(rawState.context_rule_id),
+      normalSignerRaw: rawState.normal_signer,
+      duressSignerRaw: rawState.duress_signer,
       recoveryAddress: String(rawState.recovery_address),
       decoyCapStroops: BigInt(rawState.decoy_cap),
       decoyCapXlm: stroopsToXlmString(rawState.decoy_cap),
@@ -347,6 +350,166 @@ export async function fetchWalletSnapshot(contractId) {
           : null,
     },
   };
+}
+
+function expectedWebAuthnKeyDataHex(cred) {
+  const pub = hexToBytes(cred.publicKeyHex);
+  const idBytes = base64UrlToBytes(cred.credentialId);
+  const combined = new Uint8Array(pub.length + idBytes.length);
+  combined.set(pub, 0);
+  combined.set(idBytes, pub.length);
+  return bytesToHex(combined);
+}
+
+function matchesExpectedWebAuthnSigner(onChainSigner, expectedKeyHex) {
+  if (!Array.isArray(onChainSigner) || onChainSigner[0] !== "External") {
+    return false;
+  }
+  const verifierAddr = String(onChainSigner[1]);
+  const keyBytes =
+    onChainSigner[2] instanceof Uint8Array
+      ? onChainSigner[2]
+      : new Uint8Array(onChainSigner[2] || []);
+  return (
+    verifierAddr === CONFIG.webauthnVerifierAddress &&
+    bytesToHex(keyBytes) === expectedKeyHex
+  );
+}
+
+/**
+ * DK-02: Authoritative on-chain verification before reconnecting a saved DecoyKey wallet.
+ * Queries live balance, DuressPolicy::get_state, SmartAccount::get_context_rules_count,
+ * and SmartAccount::get_context_rule(0) — never blindly trusts localStorage metadata.
+ */
+export async function verifySavedWalletOnChain(wallet) {
+  if (
+    !wallet?.contractId ||
+    !wallet?.normalCred?.credentialId ||
+    !wallet?.normalCred?.publicKeyHex ||
+    !wallet?.duressCred?.credentialId ||
+    !wallet?.duressCred?.publicKeyHex
+  ) {
+    throw new Error("Saved wallet metadata is incomplete or corrupted.");
+  }
+  if (wallet.normalCred.credentialId === wallet.duressCred.credentialId) {
+    throw new Error(
+      "Saved wallet metadata is invalid: normal and duress credentials are identical."
+    );
+  }
+
+  const snapshot = await fetchWalletSnapshot(wallet.contractId);
+  const sponsor = await getSessionSponsor();
+  const smartAcct = new Contract(wallet.contractId);
+
+  const [acctA, acctB] = await Promise.all([
+    withRetry(() => rpc.getAccount(sponsor.publicKey())),
+    withRetry(() => rpc.getAccount(sponsor.publicKey())),
+  ]);
+
+  const countTx = new TransactionBuilder(acctA, {
+    fee: BASE_FEE,
+    networkPassphrase: CONFIG.networkPassphrase,
+  })
+    .addOperation(smartAcct.call("get_context_rules_count"))
+    .setTimeout(30)
+    .build();
+
+  const rule0Tx = new TransactionBuilder(acctB, {
+    fee: BASE_FEE,
+    networkPassphrase: CONFIG.networkPassphrase,
+  })
+    .addOperation(
+      smartAcct.call("get_context_rule", nativeToScVal(0, { type: "u32" }))
+    )
+    .setTimeout(30)
+    .build();
+
+  const [countSim, rule0Sim] = await Promise.all([
+    withRetry(() => rpc.simulateTransaction(countTx)),
+    withRetry(() => rpc.simulateTransaction(rule0Tx)),
+  ]);
+
+  if (Api.isSimulationError(countSim)) {
+    throw new Error(
+      `On-chain verification failed (get_context_rules_count): ${countSim.error}`
+    );
+  }
+  if (Api.isSimulationError(rule0Sim)) {
+    throw new Error(
+      `On-chain verification failed (get_context_rule): ${rule0Sim.error}`
+    );
+  }
+
+  const rulesCount = Number(scValToNative(countSim.result.retval));
+  if (rulesCount !== 1) {
+    throw new Error(
+      `On-chain verification failed: expected exactly 1 context rule, found ${rulesCount}.`
+    );
+  }
+
+  const rule0 = scValToNative(rule0Sim.result.retval);
+  const ctxType = Array.isArray(rule0?.context_type)
+    ? rule0.context_type[0]
+    : rule0?.context_type;
+  if (ctxType !== "Default") {
+    throw new Error(
+      `On-chain verification failed: Rule 0 must be a Default rule (found ${String(ctxType)}).`
+    );
+  }
+  if (rule0?.valid_until != null) {
+    throw new Error(
+      "On-chain verification failed: Rule 0 has an expiration ledger."
+    );
+  }
+
+  const policies = Array.isArray(rule0?.policies) ? rule0.policies : [];
+  if (
+    policies.length !== 1 ||
+    String(policies[0]) !== CONFIG.duressPolicyAddress
+  ) {
+    throw new Error(
+      "On-chain verification failed: Rule 0 does not enforce the configured DuressPolicy contract."
+    );
+  }
+
+  const expectedNormalHex = expectedWebAuthnKeyDataHex(wallet.normalCred);
+  const expectedDuressHex = expectedWebAuthnKeyDataHex(wallet.duressCred);
+
+  if (
+    !matchesExpectedWebAuthnSigner(
+      snapshot.policyState.normalSignerRaw,
+      expectedNormalHex
+    )
+  ) {
+    throw new Error(
+      "On-chain verification failed: saved Normal passkey does not match DuressPolicy normal_signer."
+    );
+  }
+  if (
+    !matchesExpectedWebAuthnSigner(
+      snapshot.policyState.duressSignerRaw,
+      expectedDuressHex
+    )
+  ) {
+    throw new Error(
+      "On-chain verification failed: saved Duress passkey does not match DuressPolicy duress_signer."
+    );
+  }
+
+  const ruleSigners = Array.isArray(rule0?.signers) ? rule0.signers : [];
+  const hasNormalInRule = ruleSigners.some((s) =>
+    matchesExpectedWebAuthnSigner(s, expectedNormalHex)
+  );
+  const hasDuressInRule = ruleSigners.some((s) =>
+    matchesExpectedWebAuthnSigner(s, expectedDuressHex)
+  );
+  if (ruleSigners.length !== 2 || !hasNormalInRule || !hasDuressInRule) {
+    throw new Error(
+      "On-chain verification failed: Rule 0 signers do not match the two verified WebAuthn credentials."
+    );
+  }
+
+  return snapshot;
 }
 
 /**
