@@ -13,6 +13,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { Server, Api, assembleTransaction } from "@stellar/stellar-sdk/rpc";
 import {
+  Ed25519Signer,
   createWebAuthnSigner,
   signerToScVal,
   signAuthEntryWithSigners,
@@ -696,4 +697,189 @@ export async function completeOnChainRecovery({
 
 export async function getLatestTestnetLedger() {
   return (await withRetry(() => rpc.getLatestLedger())).sequence;
+}
+
+// =========================================================================
+// Judge Demo Mode (Real Stellar Testnet Ed25519Verifier — Zero Mocks)
+// Allows desktop judges without biometric WebAuthn hardware to execute the
+// exact same OZ v0.8.0 Smart Account + DuressPolicy + MPP 402 flow on Testnet.
+// All demo keypairs stay strictly in memory (never persisted to storage).
+// =========================================================================
+
+function makeExternalEd25519ScVal(pubKeyBytes) {
+  return xdr.ScVal.scvVec([
+    xdr.ScVal.scvSymbol("External"),
+    new Address(CONFIG.ed25519VerifierAddress).toScVal(),
+    xdr.ScVal.scvBytes(Buffer.from(pubKeyBytes)),
+  ]);
+}
+
+async function executeSmartAccountWithSignerObj({ operation, signerObj }) {
+  const sponsor = await getSessionSponsor();
+  const acct1 = await withRetry(() => rpc.getAccount(sponsor.publicKey()));
+  const baseTx = new TransactionBuilder(acct1, {
+    fee: BASE_FEE,
+    networkPassphrase: CONFIG.networkPassphrase,
+  })
+    .addOperation(operation)
+    .setTimeout(60)
+    .build();
+
+  const sim1 = await withRetry(() => rpc.simulateTransaction(baseTx));
+  if (Api.isSimulationError(sim1)) {
+    throw new Error(`Pre-sign simulation failed: ${sim1.error}`);
+  }
+  const rawAuth = sim1.result?.auth || [];
+  if (rawAuth.length === 0) {
+    throw new Error("Expected smart-account authorization entry from RPC.");
+  }
+
+  const latestLedger = (await withRetry(() => rpc.getLatestLedger())).sequence;
+  const expiration = latestLedger + 120;
+
+  const signedEntry = await signAuthEntryWithSigners(rawAuth[0], [signerObj], {
+    networkPassphrase: CONFIG.networkPassphrase,
+    authDigestScheme: "preimage-v1",
+    contextRuleIds: [0],
+    expiration,
+  });
+
+  const signedOp = Operation.invokeHostFunction({
+    func: operation.body.value.hostFunction,
+    auth: [signedEntry],
+  });
+
+  const acct2 = await withRetry(() => rpc.getAccount(sponsor.publicKey()));
+  const txWithAuth = new TransactionBuilder(acct2, {
+    fee: BASE_FEE,
+    networkPassphrase: CONFIG.networkPassphrase,
+  })
+    .addOperation(signedOp)
+    .setTimeout(60)
+    .build();
+
+  const sim2 = await withRetry(() => rpc.simulateTransaction(txWithAuth));
+  if (Api.isSimulationError(sim2)) {
+    const err = new Error(sim2.error);
+    err.onChainRejected = true;
+    throw err;
+  }
+
+  const assembled = assembleTransaction(txWithAuth, sim2).build();
+  assembled.sign(sponsor);
+  const { hash } = await submitAndWait(assembled);
+  return { hash };
+}
+
+export async function deployJudgeDemoWallet(onProgress) {
+  onProgress?.("Funding ephemeral Testnet sponsor & recovery accounts…");
+  const sponsor = await getSessionSponsor();
+  const normalKp = Keypair.random();
+  const duressKp = Keypair.random();
+  const recoveryKp = Keypair.random();
+  await fundTestnetFriendbot(recoveryKp.publicKey());
+
+  const normalScVal = makeExternalEd25519ScVal(normalKp.rawPublicKey());
+  const duressScVal = makeExternalEd25519ScVal(duressKp.rawPublicKey());
+
+  const installParamsScVal = makeDuressInstallParamsScVal({
+    normalSignerScVal: normalScVal,
+    duressSignerScVal: duressScVal,
+    recoveryAddress: recoveryKp.publicKey(),
+    decoyCapStroops: xlmToStroops(String(CONFIG.defaultDecoyCapXlm)),
+    recoveryDelayLedgers: CONFIG.defaultRecoveryDelayLedgers,
+  });
+
+  const signersVec = xdr.ScVal.scvVec([normalScVal, duressScVal]);
+  const policiesMap = xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({
+      key: new Address(CONFIG.duressPolicyAddress).toScVal(),
+      val: installParamsScVal,
+    }),
+  ]);
+
+  onProgress?.("Deploying real OZ v0.8.0 Smart Account + DuressPolicy on Testnet…");
+  const salt = crypto.getRandomValues(new Uint8Array(32));
+  const deployRes = await runKeypairOp(
+    sponsor,
+    Operation.createCustomContract({
+      address: new Address(sponsor.publicKey()),
+      wasmHash: Buffer.from(CONFIG.accountWasmHash, "hex"),
+      salt: Buffer.from(salt),
+      constructorArgs: [signersVec, policiesMap],
+    })
+  );
+  const contractId = scValToNative(deployRes.txRes.returnValue);
+
+  onProgress?.("Funding smart account with 50 Testnet XLM…");
+  const xlmContract = new Contract(CONFIG.nativeTokenContract);
+  const fundRes = await runKeypairOp(
+    sponsor,
+    xlmContract.call(
+      "transfer",
+      new Address(sponsor.publicKey()).toScVal(),
+      new Address(contractId).toScVal(),
+      nativeToScVal(50n * STROOPS_PER_XLM, { type: "i128" })
+    )
+  );
+
+  onProgress?.("Reading live on-chain RPC state…");
+  const snapshot = await fetchWalletSnapshot(contractId);
+
+  return {
+    contractId,
+    deployTx: deployRes.hash,
+    fundTx: fundRes.hash,
+    snapshot,
+    // Strictly in-memory demo signers (never persisted to localStorage)
+    demoKeys: {
+      normalKp,
+      duressKp,
+      recoveryAddress: recoveryKp.publicKey(),
+    },
+  };
+}
+
+export async function executeJudgeDemoNormalTransfer({
+  contractId,
+  normalKp,
+  recipient,
+  amountXlm,
+}) {
+  if (!isValidStellarAddress(recipient)) {
+    throw new Error("Recipient must be a valid Stellar G-address or C-address.");
+  }
+  const stroops = xlmToStroops(amountXlm);
+  const xlmContract = new Contract(CONFIG.nativeTokenContract);
+  const op = xlmContract.call(
+    "transfer",
+    new Address(contractId).toScVal(),
+    new Address(recipient.trim()).toScVal(),
+    nativeToScVal(stroops, { type: "i128" })
+  );
+  const signerObj = new Ed25519Signer(normalKp, CONFIG.ed25519VerifierAddress);
+  return executeSmartAccountWithSignerObj({ operation: op, signerObj });
+}
+
+export async function executeJudgeDemoDuressActivation({
+  contractId,
+  duressKp,
+}) {
+  const xlmContract = new Contract(CONFIG.nativeTokenContract);
+  const op = xlmContract.call(
+    "transfer",
+    new Address(contractId).toScVal(),
+    new Address(contractId).toScVal(),
+    nativeToScVal(1n, { type: "i128" })
+  );
+  const signerObj = new Ed25519Signer(duressKp, CONFIG.ed25519VerifierAddress);
+  const { hash } = await executeSmartAccountWithSignerObj({
+    operation: op,
+    signerObj,
+  });
+  const snapshot = await fetchWalletSnapshot(contractId);
+  if (!snapshot.policyState.locked) {
+    throw new Error("Duress tx settled but RPC did not report locked=true.");
+  }
+  return { hash, snapshot };
 }

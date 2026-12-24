@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { explorerTxUrl, truncateMiddle } from "../config.js";
 import {
+  executeJudgeDemoNormalTransfer,
   executeNormalTransfer,
   isValidStellarAddress,
   xlmToStroops,
@@ -46,12 +47,19 @@ export function NormalTransferView({
     setError("");
     setBusy(true);
     try {
-      const { hash } = await executeNormalTransfer({
-        contractId: wallet.contractId,
-        normalCred: wallet.normalCred,
-        recipient: recipient.trim(),
-        amountXlm: amount.trim(),
-      });
+      const { hash } = wallet.isJudgeDemo
+        ? await executeJudgeDemoNormalTransfer({
+            contractId: wallet.contractId,
+            normalKp: wallet.demoKeys.normalKp,
+            recipient: recipient.trim(),
+            amountXlm: amount.trim(),
+          })
+        : await executeNormalTransfer({
+            contractId: wallet.contractId,
+            normalCred: wallet.normalCred,
+            recipient: recipient.trim(),
+            amountXlm: amount.trim(),
+          });
       setSettledHash(hash);
       onRecordTx({
         type: "Normal Transfer",
@@ -79,13 +87,19 @@ export function NormalTransferView({
     <div className="card stack">
       <div className="row-between">
         <div>
-          <h2>Send XLM (Normal Passkey)</h2>
+          <h2>Send XLM</h2>
           <p className="subtitle">
-            Authenticates explicitly with your Normal WebAuthn credential (
-            <span className="mono">
-              {truncateMiddle(wallet.normalCred.credentialId, 8, 6)}
-            </span>
-            ).
+            {wallet.isJudgeDemo ? (
+              <>Signs with your Primary Judge Demo Credential (Ed25519).</>
+            ) : (
+              <>
+                Authenticates explicitly with your Normal WebAuthn credential (
+                <span className="mono">
+                  {truncateMiddle(wallet.normalCred.credentialId, 8, 6)}
+                </span>
+                ).
+              </>
+            )}
           </p>
         </div>
         <button className="btn btn-ghost" onClick={onBack} disabled={busy}>
@@ -171,7 +185,9 @@ export function NormalTransferView({
               <div className="kv-val">{amount.trim()} XLM (Testnet)</div>
               <div className="kv-key">Credential</div>
               <div className="kv-val">
-                Normal Passkey ({truncateMiddle(wallet.normalCred.credentialId, 8, 6)})
+                {wallet.isJudgeDemo
+                  ? "Judge Demo Primary Key (Ed25519)"
+                  : `Normal Passkey (${truncateMiddle(wallet.normalCred.credentialId, 8, 6)})`}
               </div>
             </div>
           </div>

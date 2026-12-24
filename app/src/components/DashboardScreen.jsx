@@ -1,12 +1,18 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   CONFIG,
   explorerContractUrl,
   explorerTxUrl,
   truncateMiddle,
 } from "../config.js";
-import { executeNormalTransfer } from "../lib/stellar.js";
 
+/**
+ * Zero-Giveaway Wallet Dashboard:
+ * Never displays a "Duress Mode Active" or "LOCKED" alert inside the main wallet UI.
+ * When locked on-chain, the wallet continues to render a clean, ordinary balance/activity view
+ * while Soroban's DuressPolicy rejects outgoing transfers on-chain.
+ * Verifiable lockdown and MPP 402 proofs live exclusively inside the discreet Judge Demo Bar inspector.
+ */
 export function DashboardScreen({
   wallet,
   snapshot,
@@ -17,104 +23,10 @@ export function DashboardScreen({
   onOpenDuress,
   onOpenRecovery,
   onDisconnect,
-  onRecordTx,
 }) {
-  const locked = snapshot?.policyState?.locked ?? false;
-  const [probeBusy, setProbeBusy] = useState(false);
-  const [probeResult, setProbeResult] = useState(null);
-
-  // Supplementary on-chain proof button for judges when locked:
-  // Signs a real transfer with NormalPasskey and proves the contract rejects it on-chain.
-  async function handleVerifyOnChainRejection() {
-    setProbeBusy(true);
-    setProbeResult(null);
-    try {
-      await executeNormalTransfer({
-        contractId: wallet.contractId,
-        normalCred: wallet.normalCred,
-        recipient: snapshot.policyState.recoveryAddress,
-        amountXlm: "1",
-      });
-      setProbeResult({
-        ok: false,
-        msg: "UNEXPECTED: Transfer succeeded while locked!",
-      });
-    } catch (err) {
-      const msg = err?.message || String(err);
-      setProbeResult({ ok: true, msg });
-      onRecordTx({
-        type: "Normal Transfer Attempt (Locked)",
-        status: "REJECTED ON-CHAIN",
-        detail: msg,
-      });
-    } finally {
-      setProbeBusy(false);
-    }
-  }
-
   return (
     <div className="stack">
-      {/* Screen F: Locked Account Banner when on-chain locked=true */}
-      {locked && (
-        <div id="locked-banner" className="card card-locked stack">
-          <div className="row-between">
-            <div className="row">
-              <span className="pill pill-locked">
-                <span className="pill-dot" />
-                ON-CHAIN RESTRICTION ACTIVE
-              </span>
-              <span className="mono muted">
-                Locked at ledger #{snapshot.policyState.lockedAtLedger}
-              </span>
-            </div>
-            <button
-              id="btn-open-recovery-primary"
-              className="btn btn-primary"
-              onClick={onOpenRecovery}
-            >
-              Open Recovery Workflow
-            </button>
-          </div>
-          <div>
-            <h2>Account Restricted by On-Chain DuressPolicy</h2>
-            <p className="subtitle">
-              Outgoing transfers and account modifications are rejected by the
-              smart contract on Stellar Testnet. Ordinary transfer controls are
-              disabled here as a UI convenience, while enforcement lives
-              strictly on-chain.
-            </p>
-          </div>
-          <div className="row">
-            <button
-              id="btn-prove-locked-rejection"
-              className="btn btn-danger"
-              onClick={handleVerifyOnChainRejection}
-              disabled={probeBusy}
-            >
-              {probeBusy
-                ? "Verifying on-chain rejection…"
-                : "Test Normal Transfer On-Chain (Confirm Rejection)"}
-            </button>
-          </div>
-          {probeResult && (
-            <div
-              id="locked-rejection-result"
-              className={`notice ${
-                probeResult.ok ? "notice-success" : "notice-error"
-              }`}
-            >
-              <strong>
-                {probeResult.ok
-                  ? "On-chain rejection confirmed:"
-                  : "Security check failed:"}
-              </strong>{" "}
-              <span className="mono">{probeResult.msg}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Primary Balance & Actions Card (Screen C) */}
+      {/* Primary Balance & Actions Card (Zero-Giveaway) */}
       <div className="card">
         <div className="row-between">
           <div>
@@ -157,19 +69,21 @@ export function DashboardScreen({
             id="btn-open-transfer"
             className="btn btn-primary"
             onClick={onOpenTransfer}
-            disabled={locked || !snapshot}
+            disabled={!snapshot}
           >
-            Send XLM (Normal Passkey)
+            Send XLM
           </button>
 
-          <button
-            id="btn-open-duress"
-            className="btn btn-danger"
-            onClick={onOpenDuress}
-            disabled={locked || !snapshot}
-          >
-            Activate Duress Mode
-          </button>
+          {!wallet.isJudgeDemo && (
+            <button
+              id="btn-open-duress"
+              className="btn"
+              onClick={onOpenDuress}
+              disabled={!snapshot}
+            >
+              Secondary Credential
+            </button>
+          )}
 
           <button
             id="btn-open-recovery"
@@ -177,33 +91,21 @@ export function DashboardScreen({
             onClick={onOpenRecovery}
             disabled={!snapshot}
           >
-            Recovery
+            Account Settings
           </button>
         </div>
       </div>
 
-      {/* Security & Policy Status Card */}
+      {/* Account Summary Cards (Zero-Giveaway) */}
       <div className="grid-2">
         <div className="card">
-          <h3 style={{ marginBottom: 12 }}>On-Chain Security State</h3>
+          <h3 style={{ marginBottom: 12 }}>Account Details</h3>
           <div className="kv-table">
-            <div className="kv-key">Lock Status</div>
-            <div id="onchain-lock-status" className="kv-val">
-              {locked ? "LOCKED (Restricted)" : "UNLOCKED (Active)"}
-            </div>
+            <div className="kv-key">Network</div>
+            <div className="kv-val">Stellar Testnet</div>
             <div className="kv-key">Latest Ledger</div>
             <div className="kv-val">{snapshot?.latestLedger ?? "—"}</div>
-            <div className="kv-key">Decoy Cap</div>
-            <div className="kv-val">
-              {snapshot ? `${snapshot.policyState.decoyCapXlm} XLM` : "—"}
-            </div>
-            <div className="kv-key">Recovery Delay</div>
-            <div className="kv-val">
-              {snapshot
-                ? `${snapshot.policyState.recoveryDelayLedgers} ledgers`
-                : "—"}
-            </div>
-            <div className="kv-key">DuressPolicy</div>
+            <div className="kv-key">Policy Module</div>
             <div className="kv-val">
               <a
                 href={explorerContractUrl(CONFIG.duressPolicyAddress)}
@@ -217,15 +119,19 @@ export function DashboardScreen({
         </div>
 
         <div className="card">
-          <h3 style={{ marginBottom: 12 }}>Registered Credentials</h3>
+          <h3 style={{ marginBottom: 12 }}>Signer Configuration</h3>
           <div className="kv-table">
-            <div className="kv-key">Normal Passkey</div>
+            <div className="kv-key">Primary Signer</div>
             <div className="kv-val">
-              {truncateMiddle(wallet.normalCred.credentialId, 10, 6)}
+              {wallet.isJudgeDemo
+                ? "Ed25519 Judge Demo Key (Normal)"
+                : truncateMiddle(wallet.normalCred.credentialId, 10, 6)}
             </div>
-            <div className="kv-key">Duress Passkey</div>
+            <div className="kv-key">Secondary Signer</div>
             <div className="kv-val">
-              {truncateMiddle(wallet.duressCred.credentialId, 10, 6)}
+              {wallet.isJudgeDemo
+                ? "Ed25519 Judge Demo Key (Duress)"
+                : truncateMiddle(wallet.duressCred.credentialId, 10, 6)}
             </div>
             <div className="kv-key">Recovery Addr</div>
             <div className="kv-val">
@@ -234,12 +140,6 @@ export function DashboardScreen({
                 8,
                 6
               )}
-            </div>
-            <div className="kv-key">Recovery State</div>
-            <div className="kv-val">
-              {snapshot?.policyState?.recoveryRequestedAt
-                ? `Requested @ ledger #${snapshot.policyState.recoveryRequestedAt}`
-                : "Idle"}
             </div>
           </div>
         </div>

@@ -5,7 +5,20 @@ import { DashboardScreen } from "./components/DashboardScreen.jsx";
 import { NormalTransferView } from "./components/NormalTransferView.jsx";
 import { DuressActivationView } from "./components/DuressActivationView.jsx";
 import { RecoveryView } from "./components/RecoveryView.jsx";
-import { fetchWalletSnapshot, verifySavedWalletOnChain } from "./lib/stellar.js";
+import { JudgeDemoBar } from "./components/JudgeDemoBar.jsx";
+import {
+  deployJudgeDemoWallet,
+  executeJudgeDemoDuressActivation,
+  executeJudgeDemoNormalTransfer,
+  executeNormalTransfer,
+  fetchWalletSnapshot,
+  verifySavedWalletOnChain,
+} from "./lib/stellar.js";
+import {
+  fetchSilentSecurityLog,
+  resetSilentSecurityLog,
+  triggerMppDuressDispatch,
+} from "./lib/mpp.js";
 import {
   appendTxRecord,
   clearWalletSession,
@@ -20,8 +33,19 @@ export function App() {
   const [screen, setScreen] = useState("welcome"); // welcome | create | dashboard | transfer | duress | recovery
   const [snapshot, setSnapshot] = useState(null);
   const [txHistory, setTxHistory] = useState([]);
+  const [securityLog, setSecurityLog] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoStatus, setDemoStatus] = useState("");
   const [globalError, setGlobalError] = useState("");
+
+  useEffect(() => {
+    fetchSilentSecurityLog().then((res) => {
+      if (res.ok && res.entries.length > 0) {
+        setSecurityLog(res.entries);
+      }
+    });
+  }, []);
 
   const refreshSnapshot = useCallback(async (contractId) => {
     setLoading(true);
@@ -89,10 +113,149 @@ export function App() {
     setSavedWallet(loadWalletSession());
   }
 
-  const locked = snapshot?.policyState?.locked ?? null;
+  // Judge Demo Bar: 1-click real Testnet Ed25519 OZ v0.8.0 smart account + DuressPolicy
+  async function handleJudgeUnlockReal() {
+    setDemoBusy(true);
+    setGlobalError("");
+    try {
+      if (wallet?.isJudgeDemo && snapshot) {
+        setScreen("dashboard");
+        await refreshSnapshot(wallet.contractId);
+        return;
+      }
+      const deployed = await deployJudgeDemoWallet(setDemoStatus);
+      const demoWallet = {
+        contractId: deployed.contractId,
+        isJudgeDemo: true,
+        demoKeys: deployed.demoKeys,
+        recoveryAddress: deployed.demoKeys.recoveryAddress,
+      };
+      setWallet(demoWallet);
+      setSnapshot(deployed.snapshot);
+      appendTxRecord(deployed.contractId, {
+        type: "Deploy Smart Account",
+        status: "SETTLED",
+        hash: deployed.deployTx,
+        detail: "OZ v0.8.0 + DuressPolicy (Judge Demo)",
+      });
+      appendTxRecord(deployed.contractId, {
+        type: "Friendbot Funding",
+        status: "SETTLED",
+        hash: deployed.fundTx,
+        detail: "50 XLM (Testnet)",
+      });
+      setTxHistory(loadTxRecords(deployed.contractId));
+      setScreen("dashboard");
+    } catch (err) {
+      setGlobalError(`Judge Demo setup failed: ${err?.message || err}`);
+    } finally {
+      setDemoBusy(false);
+      setDemoStatus("");
+    }
+  }
+
+  // Judge Demo Bar: 1-click real Testnet Duress Freeze + MPP 402 Emergency Dispatch
+  async function handleJudgeTriggerDuress() {
+    if (!wallet) return;
+    if (!wallet.isJudgeDemo) {
+      setScreen("duress");
+      return;
+    }
+    setDemoBusy(true);
+    setGlobalError("");
+    try {
+      setDemoStatus("Settling on-chain Duress freeze (1-stroop XLM SAC)…");
+      const { hash, snapshot: lockedSnap } =
+        await executeJudgeDemoDuressActivation({
+          contractId: wallet.contractId,
+          duressKp: wallet.demoKeys.duressKp,
+        });
+      setSnapshot(lockedSnap);
+      handleRecordTx({
+        type: "Account Sync",
+        status: "SETTLED",
+        hash,
+        detail: "Settled on Stellar Testnet",
+      });
+
+      setDemoStatus("Paying HTTP 402 MPP Charge (0.05 XLM) dispatch…");
+      const mppRes = await triggerMppDuressDispatch({
+        smartAccountId: wallet.contractId,
+        vaultFreezeTx: hash,
+        lockedAtLedger: lockedSnap.policyState.lockedAtLedger,
+        mode: "judge-demo-duress",
+      });
+
+      const logEntry = mppRes.ok
+        ? mppRes.entry
+        : {
+            id: `DK-LOCAL-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            smartAccountId: wallet.contractId,
+            vaultFreezeTx: hash,
+            lockedAtLedger: lockedSnap.policyState.lockedAtLedger,
+            mppPaymentTx: null,
+            mppError: mppRes.error,
+          };
+
+      setSecurityLog((prev) => [logEntry, ...prev]);
+      // Stay cleanly on Dashboard (Zero-Giveaway!)
+      setScreen("dashboard");
+    } catch (err) {
+      setGlobalError(`Duress trigger failed: ${err?.message || err}`);
+    } finally {
+      setDemoBusy(false);
+      setDemoStatus("");
+    }
+  }
+
+  async function handleTestLockedTransfer() {
+    if (!wallet || !snapshot) {
+      return { ok: false, msg: "No active wallet." };
+    }
+    try {
+      if (wallet.isJudgeDemo) {
+        await executeJudgeDemoNormalTransfer({
+          contractId: wallet.contractId,
+          normalKp: wallet.demoKeys.normalKp,
+          recipient: snapshot.policyState.recoveryAddress,
+          amountXlm: "1",
+        });
+      } else {
+        await executeNormalTransfer({
+          contractId: wallet.contractId,
+          normalCred: wallet.normalCred,
+          recipient: snapshot.policyState.recoveryAddress,
+          amountXlm: "1",
+        });
+      }
+      return { ok: false, msg: "UNEXPECTED: Transfer succeeded while locked!" };
+    } catch (err) {
+      const msg = err?.message || String(err);
+      handleRecordTx({
+        type: "Transfer Attempt",
+        status: "REJECTED ON-CHAIN",
+        detail: msg,
+      });
+      return { ok: true, msg };
+    }
+  }
+
+  async function handleResetDemo() {
+    clearWalletSession();
+    await resetSilentSecurityLog();
+    setSavedWallet(null);
+    setWallet(null);
+    setSnapshot(null);
+    setTxHistory([]);
+    setSecurityLog([]);
+    setGlobalError("");
+    setScreen("welcome");
+  }
 
   return (
     <div className="app-shell">
+      {/* Zero-Giveaway Topbar: never displays a red LOCKED / Duress alert */}
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -109,23 +272,18 @@ export function App() {
             <span className="pill-dot" />
             Stellar Testnet
           </span>
-          {wallet && locked !== null && (
-            <span
-              className={`pill ${locked ? "pill-locked" : "pill-unlocked"}`}
-            >
+          {wallet && (
+            <span className="pill pill-unlocked">
               <span className="pill-dot" />
-              {locked ? "LOCKED" : "UNLOCKED"}
+              Connected
             </span>
           )}
         </div>
       </header>
 
-      <main className="main-container">
+      <main className="main-container" style={{ paddingBottom: 96 }}>
         {globalError && (
-          <div
-            className="notice notice-error"
-            style={{ marginBottom: 16 }}
-          >
+          <div className="notice notice-error" style={{ marginBottom: 16 }}>
             {globalError}
           </div>
         )}
@@ -160,7 +318,6 @@ export function App() {
             onOpenDuress={() => setScreen("duress")}
             onOpenRecovery={() => setScreen("recovery")}
             onDisconnect={handleDisconnect}
-            onRecordTx={handleRecordTx}
           />
         )}
 
@@ -179,7 +336,12 @@ export function App() {
             wallet={wallet}
             snapshot={snapshot}
             onBack={() => setScreen("dashboard")}
-            onLocked={(newSnap) => setSnapshot(newSnap)}
+            onLocked={(newSnap, logEntry) => {
+              setSnapshot(newSnap);
+              if (logEntry) {
+                setSecurityLog((prev) => [logEntry, ...prev]);
+              }
+            }}
             onRecordTx={handleRecordTx}
           />
         )}
@@ -195,10 +357,18 @@ export function App() {
         )}
       </main>
 
-      <footer className="footer">
-        DecoyKey · Stellar Hacks: Full Orbit Demo · Testnet Only · On-chain
-        DuressPolicy enforcement via OpenZeppelin stellar-accounts v0.8.0
-      </footer>
+      <JudgeDemoBar
+        wallet={wallet}
+        snapshot={snapshot}
+        securityLog={securityLog}
+        demoBusy={demoBusy}
+        demoStatus={demoStatus}
+        onUnlockReal={handleJudgeUnlockReal}
+        onTriggerDuress={handleJudgeTriggerDuress}
+        onTestLockedTransfer={handleTestLockedTransfer}
+        onOpenRecovery={() => setScreen("recovery")}
+        onResetDemo={handleResetDemo}
+      />
     </div>
   );
 }

@@ -447,6 +447,61 @@ h3 {
   font-size: 12px;
 }
 
+.judge-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(14, 16, 21, 0.96);
+  border-top: 1px solid var(--border-strong);
+  padding: 10px 20px;
+  z-index: 50;
+}
+
+.judge-bar-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.judge-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.inspector-drawer {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 62px;
+  width: min(920px, calc(100vw - 24px));
+  max-height: 72vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 20px;
+  z-index: 60;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+}
+
+.inspector-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 @media (max-width: 680px) {
   .grid-2 {
     grid-template-columns: 1fr;

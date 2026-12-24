@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { explorerTxUrl, truncateMiddle } from "../config.js";
 import { executeDuressActivation, isValidStellarAddress } from "../lib/stellar.js";
+import { triggerMppDuressDispatch } from "../lib/mpp.js";
 
 export function DuressActivationView({
   wallet,
@@ -42,14 +43,35 @@ export function DuressActivationView({
       onRecordTx({
         type:
           mode === "decoy_transfer"
-            ? "Duress Activation (Decoy Transfer)"
-            : "Duress Activation (Decoy Check-In)",
+            ? "Account Transfer"
+            : "Account Sync",
         status: "SETTLED",
         hash,
-        detail: `On-chain locked=true @ ledger #${newSnap.policyState.lockedAtLedger}`,
+        detail: `Settled on Stellar Testnet`,
       });
+
+      // Silently fire MPP 402 emergency alert dispatch in the background
+      const mppRes = await triggerMppDuressDispatch({
+        smartAccountId: wallet.contractId,
+        vaultFreezeTx: hash,
+        lockedAtLedger: newSnap.policyState.lockedAtLedger,
+        mode: "webauthn-duress",
+      });
+
+      const logEntry = mppRes.ok
+        ? mppRes.entry
+        : {
+            id: `DK-LOCAL-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            smartAccountId: wallet.contractId,
+            vaultFreezeTx: hash,
+            lockedAtLedger: newSnap.policyState.lockedAtLedger,
+            mppPaymentTx: null,
+            mppError: mppRes.error,
+          };
+
       setResult({ hash, snapshot: newSnap });
-      onLocked(newSnap);
+      onLocked(newSnap, logEntry);
     } catch (err) {
       setError(err?.message || String(err));
     } finally {
