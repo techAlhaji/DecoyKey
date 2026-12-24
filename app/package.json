@@ -1,0 +1,24 @@
+{
+  "name": "decoykey-demo-wallet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5175 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5175 --strictPort"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "13.3.0",
+    "@stellar/stellar-sdk": "17.5.0",
+    "buffer": "6.0.3",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "smart-account-kit": "0.11.1",
+    "smart-account-kit-bindings": "0.6.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "6.3.5"
+  }
+}

@@ -2,7 +2,9 @@
 /target/
 **/test_snapshots/
 
-# Node dependencies & env
+# Node dependencies, build outputs & env
 node_modules/
+dist/
+e2e-screenshots/
 .env
 .env.local
