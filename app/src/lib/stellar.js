@@ -437,22 +437,24 @@ export async function executeNormalTransfer({
 
 /**
  * Activate duress mode using the separately registered Duress passkey.
- * Supports either zero-loss `decoy_checkin` or a bounded decoy transfer <= decoy_cap.
+ * Uses SEP-41 native XLM SAC `transfer` (never re-enters DuressPolicy):
+ * - "zero_loss": 1-stroop self-transfer (smart_account -> smart_account, 0 net XLM loss)
+ * - "decoy_transfer": bounded decoy transfer (<= decoy_cap) to a specified recipient
  */
 export async function executeDuressActivation({
   contractId,
   duressCred,
-  mode = "decoy_checkin",
+  mode = "zero_loss",
   recipient = "",
   decoyAmountXlm = "1",
 }) {
+  const xlmContract = new Contract(CONFIG.nativeTokenContract);
   let op;
   if (mode === "decoy_transfer") {
     if (!isValidStellarAddress(recipient)) {
       throw new Error("Enter a valid Stellar recipient for the decoy transfer.");
     }
     const stroops = xlmToStroops(decoyAmountXlm);
-    const xlmContract = new Contract(CONFIG.nativeTokenContract);
     op = xlmContract.call(
       "transfer",
       new Address(contractId).toScVal(),
@@ -460,8 +462,13 @@ export async function executeDuressActivation({
       nativeToScVal(stroops, { type: "i128" })
     );
   } else {
-    const policyContract = new Contract(CONFIG.duressPolicyAddress);
-    op = policyContract.call("decoy_checkin", new Address(contractId).toScVal());
+    // Zero-loss 1-stroop self-transfer avoids Soroban contract re-entrancy into DuressPolicy.
+    op = xlmContract.call(
+      "transfer",
+      new Address(contractId).toScVal(),
+      new Address(contractId).toScVal(),
+      nativeToScVal(1n, { type: "i128" })
+    );
   }
 
   const { hash } = await executeSmartAccountWebAuthnOp({

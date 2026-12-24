@@ -337,6 +337,7 @@ async function main() {
       rmSync(userDataDir, { recursive: true, force: true });
     } catch {}
   }
+  process.exit(0);
 }
 
 main().catch((err) => {

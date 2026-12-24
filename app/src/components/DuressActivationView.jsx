@@ -9,7 +9,7 @@ export function DuressActivationView({
   onLocked,
   onRecordTx,
 }) {
-  const [mode, setMode] = useState("decoy_checkin");
+  const [mode, setMode] = useState("zero_loss");
   const [recipient, setRecipient] = useState("");
   const [decoyAmount, setDecoyAmount] = useState(
     snapshot?.policyState?.decoyCapXlm || "1"
@@ -81,12 +81,12 @@ export function DuressActivationView({
       <div className="notice notice-warn">
         <strong>How on-chain lockdown works:</strong> In Soroban, a reverting
         transaction rolls back storage writes. Therefore, duress activation
-        executes either a zero-loss <span className="mono">decoy_checkin</span>{" "}
-        or a bounded decoy transfer (≤{" "}
+        executes either a zero-loss self-transfer (0 net XLM change) or a
+        bounded decoy transfer (≤{" "}
         <span className="mono">
           {snapshot?.policyState?.decoyCapXlm ?? "1"} XLM
         </span>
-        ) so the transaction settles and persists{" "}
+        ) via the native XLM SAC so the transaction settles and persists{" "}
         <span className="mono">locked = true</span>. All subsequent outgoing
         transfers and admin operations are rejected on-chain until timelocked
         recovery completes.
@@ -132,11 +132,11 @@ export function DuressActivationView({
           <div className="row">
             <button
               id="btn-mode-checkin"
-              className={`btn ${mode === "decoy_checkin" ? "btn-primary" : ""}`}
-              onClick={() => setMode("decoy_checkin")}
+              className={`btn ${mode === "zero_loss" ? "btn-primary" : ""}`}
+              onClick={() => setMode("zero_loss")}
               disabled={busy}
             >
-              Zero-Loss Decoy Check-In
+              Zero-Loss Lockdown (Self-Transfer)
             </button>
             <button
               id="btn-mode-transfer"
