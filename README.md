@@ -1,8 +1,8 @@
 # DecoyKey
 
-**A coercion-resistant Stellar smart wallet built on OpenZeppelin `stellar-accounts v0.8.0`, Soroban, and WebAuthn passkeys.**
+**A coercion-resistant Stellar smart wallet combining two Stellar 2026 primitives: OpenZeppelin `stellar-accounts v0.8.0` (Smart Account Kit + WebAuthn passkeys) and Stellar MPP Charge Mode (`@stellar/mpp` + `mppx` HTTP 402).**
 
-Built for **Stellar Hacks: Full Orbit** (Stellar Testnet demonstration).
+Built for **Stellar Hacks: Full Orbit** (Stellar Testnet demonstration · Live UI: `https://decoy-key.vercel.app/`).
 
 ---
 
@@ -77,7 +77,8 @@ flowchart TB
 | **Smart Account JS SDK** | `smart-account-kit`, `smart-account-kit-bindings` | `0.11.1` / `0.6.0` |
 | **Stellar JS SDK** | `@stellar/stellar-sdk` | `17.5.0` |
 | **Browser WebAuthn** | `@simplewebauthn/browser` | `13.3.0` |
-| **Demo Frontend** | `react`, `react-dom`, `vite`, `@vitejs/plugin-react` | `19.0.0` / `6.3.5` / `4.3.4` |
+| **MPP Charge Mode Server** | `@stellar/mpp`, `mppx`, `express`, `cors` (`/server`) | `0.7.1` / `0.6.31` / `^5.1.0` |
+| **Demo Frontend** | `react`, `react-dom`, `vite`, `@vitejs/plugin-react` (`/app`) | `19.0.0` / `6.3.5` / `4.3.4` |
 
 ---
 
@@ -100,6 +101,11 @@ All addresses and transaction hashes below are **Stellar Testnet** (`Test SDF Ne
 - **Recovery Requested (`request_recovery`):** [`ac8d6f498d306dd2c7cf03866f13f9e22208e52758fb7604b439d72b34e796a3`](https://stellar.expert/explorer/testnet/tx/ac8d6f498d306dd2c7cf03866f13f9e22208e52758fb7604b439d72b34e796a3) (Ledger `6421824`)
 - **Recovery Completed (`complete_recovery` after 6-ledger timelock):** [`8a890bd9c3d4dbe0ea93563d3342eaa40edcdd62892ff142fbbc7db4c02c25bd`](https://stellar.expert/explorer/testnet/tx/8a890bd9c3d4dbe0ea93563d3342eaa40edcdd62892ff142fbbc7db4c02c25bd) (Ledger `6421831`)
 - **Post-Recovery Normal Transfer (2 XLM, Normal Passkey):** [`b129a2ff1441a997fec107899e3896ec54e5c0b63a0dd287cec08b5f66d370fa`](https://stellar.expert/explorer/testnet/tx/b129a2ff1441a997fec107899e3896ec54e5c0b63a0dd287cec08b5f66d370fa) (Ledger `6421833`)
+
+### Verified Combined Smart Account + MPP 402 Duress Proofs (See [DEPLOYMENTS.md](DEPLOYMENTS.md))
+- **Smart Account:** [`CAKSN75YYTSJCS6ZI3MVGHD7KLGXIAV63DDQLCYFO26B6L2QVUI4YHKD`](https://stellar.expert/explorer/testnet/contract/CAKSN75YYTSJCS6ZI3MVGHD7KLGXIAV63DDQLCYFO26B6L2QVUI4YHKD)
+- **1) On-Chain Vault Freeze Tx:** [`b44430644f430575d306815abcf9241dc39ce9385e4f2685e87976912f00acf7`](https://stellar.expert/explorer/testnet/tx/b44430644f430575d306815abcf9241dc39ce9385e4f2685e87976912f00acf7)
+- **2) MPP 402 Emergency Dispatch Payment Tx (`0.05 XLM`):** [`745caa35719dc417afb907b748facdc5372039c37462737bfc4f675fe26a9eb7`](https://stellar.expert/explorer/testnet/tx/745caa35719dc417afb907b748facdc5372039c37462737bfc4f675fe26a9eb7)
 
 ---
 
@@ -127,18 +133,19 @@ All addresses and transaction hashes below are **Stellar Testnet** (`Test SDF Ne
 - **Stellar CLI** (`30.1.0+`)
 - **Google Chrome** (for automated browser WebAuthn E2E scripts)
 
-### 1. Run the Demo Wallet Locally
+### 1. Run the MPP Charge Server & Demo Wallet Locally
 
 ```powershell
-# Install application dependencies
+# Terminal 1: Install & start the MPP Charge Mode server (http://127.0.0.1:3001)
+npm.cmd install --prefix server --legacy-peer-deps
+node server/index.js
+
+# Terminal 2: Install & start the Vite Demo Wallet (http://localhost:5175)
 npm.cmd install --prefix app
-
-# (Optional) Copy public Testnet configuration template
-Copy-Item app\.env.example app\.env
-
-# Start the Vite dev server on http://localhost:5175
 npm.cmd run dev --prefix app
 ```
+
+> Desktop judges without biometric hardware can use the discreet **Judge Demo Bar** at the bottom of the screen (`Unlock Real`, `Unlock Duress`, `Inspect Silent Security Log`, `Reset Demo`) to execute real Stellar Testnet smart-account + HTTP 402 MPP transactions.
 
 ### 2. Production Build
 
