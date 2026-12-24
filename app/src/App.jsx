@@ -7,6 +7,11 @@ import { DuressActivationView } from "./components/DuressActivationView.jsx";
 import { RecoveryView } from "./components/RecoveryView.jsx";
 import { JudgeDemoBar } from "./components/JudgeDemoBar.jsx";
 import {
+  PrivacyPolicyView,
+  TermsOfServiceView,
+} from "./components/LegalPages.jsx";
+import { VaultMark } from "./components/Icons.jsx";
+import {
   deployJudgeDemoWallet,
   executeJudgeDemoDuressActivation,
   executeJudgeDemoNormalTransfer,
@@ -30,7 +35,7 @@ import {
 export function App() {
   const [savedWallet, setSavedWallet] = useState(() => loadWalletSession());
   const [wallet, setWallet] = useState(null);
-  const [screen, setScreen] = useState("welcome"); // welcome | create | dashboard | transfer | duress | recovery
+  const [screen, setScreen] = useState("welcome"); // welcome | create | dashboard | transfer | duress | recovery | terms | privacy
   const [snapshot, setSnapshot] = useState(null);
   const [txHistory, setTxHistory] = useState([]);
   const [securityLog, setSecurityLog] = useState([]);
@@ -113,7 +118,10 @@ export function App() {
     setSavedWallet(loadWalletSession());
   }
 
-  // Judge Demo Bar: 1-click real Testnet Ed25519 OZ v0.8.0 smart account + DuressPolicy
+  function handleReturnFromLegal() {
+    setScreen(wallet ? "dashboard" : "welcome");
+  }
+
   async function handleJudgeUnlockReal() {
     setDemoBusy(true);
     setGlobalError("");
@@ -154,7 +162,6 @@ export function App() {
     }
   }
 
-  // Judge Demo Bar: 1-click real Testnet Duress Freeze + MPP 402 Emergency Dispatch
   async function handleJudgeTriggerDuress() {
     if (!wallet) return;
     if (!wallet.isJudgeDemo) {
@@ -164,7 +171,7 @@ export function App() {
     setDemoBusy(true);
     setGlobalError("");
     try {
-      setDemoStatus("Settling on-chain Duress freeze (1-stroop XLM SAC)…");
+      setDemoStatus("Settling on-chain Duress freeze (1-stroop XLM SAC)...");
       const { hash, snapshot: lockedSnap } =
         await executeJudgeDemoDuressActivation({
           contractId: wallet.contractId,
@@ -178,7 +185,7 @@ export function App() {
         detail: "Settled on Stellar Testnet",
       });
 
-      setDemoStatus("Paying HTTP 402 MPP Charge (0.05 XLM) dispatch…");
+      setDemoStatus("Paying HTTP 402 MPP Charge (0.05 XLM) dispatch...");
       const mppRes = await triggerMppDuressDispatch({
         smartAccountId: wallet.contractId,
         vaultFreezeTx: hash,
@@ -199,7 +206,6 @@ export function App() {
           };
 
       setSecurityLog((prev) => [logEntry, ...prev]);
-      // Stay cleanly on Dashboard (Zero-Giveaway!)
       setScreen("dashboard");
     } catch (err) {
       setGlobalError(`Duress trigger failed: ${err?.message || err}`);
@@ -229,7 +235,7 @@ export function App() {
           amountXlm: "1",
         });
       }
-      return { ok: false, msg: "UNEXPECTED: Transfer succeeded while locked!" };
+      return { ok: false, msg: "UNEXPECTED: Transfer succeeded while locked." };
     } catch (err) {
       const msg = err?.message || String(err);
       handleRecordTx({
@@ -255,35 +261,41 @@ export function App() {
 
   return (
     <div className="app-shell">
-      {/* Zero-Giveaway Topbar: never displays a red LOCKED / Duress alert */}
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z" />
-              <circle cx="12" cy="11" r="2.2" />
-            </svg>
-          </span>
-          <span>DecoyKey</span>
-        </div>
-
-        <div className="topbar-meta">
-          <span className="pill pill-testnet">
-            <span className="pill-dot" />
-            Stellar Testnet
-          </span>
-          {wallet && (
-            <span className="pill pill-unlocked">
-              <span className="pill-dot" />
-              Connected
+        <div className="topbar-inner">
+          <button
+            type="button"
+            className="brand-btn"
+            onClick={() => setScreen(wallet ? "dashboard" : "welcome")}
+          >
+            <span className="brand-mark" aria-hidden="true">
+              <VaultMark size={16} />
             </span>
-          )}
+            <span>DecoyKey</span>
+          </button>
+
+          <nav className="topbar-nav" aria-label="Network and connection status">
+            <span className="tag tag-testnet">
+              <span className="tag-dot" />
+              Stellar Testnet
+            </span>
+            {wallet && (
+              <span className="tag tag-verified">
+                <span className="tag-dot" />
+                Connected
+              </span>
+            )}
+          </nav>
         </div>
       </header>
 
-      <main className="main-container" style={{ paddingBottom: 96 }}>
+      <main className="main-container">
         {globalError && (
-          <div className="notice notice-error" style={{ marginBottom: 16 }}>
+          <div
+            className="notice notice-error"
+            role="alert"
+            style={{ marginBottom: 20 }}
+          >
             {globalError}
           </div>
         )}
@@ -355,7 +367,41 @@ export function App() {
             onRecordTx={handleRecordTx}
           />
         )}
+
+        {screen === "terms" && (
+          <TermsOfServiceView onBack={handleReturnFromLegal} />
+        )}
+
+        {screen === "privacy" && (
+          <PrivacyPolicyView onBack={handleReturnFromLegal} />
+        )}
       </main>
+
+      <footer className="site-footer">
+        <div className="site-footer-inner">
+          <span>
+            DecoyKey | Stellar Testnet demonstration. Do not use with real funds.
+          </span>
+          <div className="footer-links">
+            <button
+              id="btn-footer-terms"
+              type="button"
+              className="footer-link-btn"
+              onClick={() => setScreen("terms")}
+            >
+              Terms of Service
+            </button>
+            <button
+              id="btn-footer-privacy"
+              type="button"
+              className="footer-link-btn"
+              onClick={() => setScreen("privacy")}
+            >
+              Privacy Policy
+            </button>
+          </div>
+        </div>
+      </footer>
 
       <JudgeDemoBar
         wallet={wallet}

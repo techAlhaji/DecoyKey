@@ -6,6 +6,8 @@ import {
   generateFundedTestnetRecoveryKeypair,
   isValidGAddress,
 } from "../lib/stellar.js";
+import { ExternalLinkIcon, KeyIcon } from "./Icons.jsx";
+import { Skeleton } from "./Skeleton.jsx";
 
 export function CreateWalletScreen({ onBack, onCreated }) {
   const [normalCred, setNormalCred] = useState(null);
@@ -22,7 +24,7 @@ export function CreateWalletScreen({ onBack, onCreated }) {
   async function handleRegisterNormal() {
     setError("");
     setBusy(true);
-    setProgress("Prompting browser WebAuthn for Normal credential…");
+    setProgress("Prompting browser WebAuthn for Normal credential...");
     try {
       const cred = await registerPasskeyCredential("normal");
       setNormalCred(cred);
@@ -37,7 +39,7 @@ export function CreateWalletScreen({ onBack, onCreated }) {
   async function handleRegisterDuress() {
     setError("");
     setBusy(true);
-    setProgress("Prompting browser WebAuthn for separate Duress credential…");
+    setProgress("Prompting browser WebAuthn for separate Duress credential...");
     try {
       const cred = await registerPasskeyCredential("duress");
       if (normalCred && cred.credentialId === normalCred.credentialId) {
@@ -57,7 +59,7 @@ export function CreateWalletScreen({ onBack, onCreated }) {
   async function handleGenerateRecovery() {
     setError("");
     setBusy(true);
-    setProgress("Generating & Friendbot-funding Testnet recovery account…");
+    setProgress("Generating and Friendbot-funding Testnet recovery account...");
     try {
       const kp = await generateFundedTestnetRecoveryKeypair();
       setRecoveryAddress(kp.publicKey);
@@ -83,7 +85,7 @@ export function CreateWalletScreen({ onBack, onCreated }) {
       return;
     }
     if (generatedSecret && !secretSavedAck) {
-      setError("Confirm you have copied your one-time Testnet recovery secret.");
+      setError("Confirm you have saved your one-time Testnet recovery secret.");
       return;
     }
 
@@ -105,7 +107,6 @@ export function CreateWalletScreen({ onBack, onCreated }) {
         recoveryAddress: recoveryAddress.trim(),
         createdAt: new Date().toISOString(),
       };
-      // Clear any one-time recovery secret from component memory once deployed.
       setGeneratedSecret(null);
       setDeployed({ ...res, walletMeta });
     } catch (err) {
@@ -118,79 +119,98 @@ export function CreateWalletScreen({ onBack, onCreated }) {
 
   if (deployed) {
     return (
-      <div className="card">
-        <div className="row" style={{ marginBottom: 12 }}>
-          <span className="pill pill-unlocked">
-            <span className="pill-dot" />
-            Protected Wallet Deployed &amp; Verified
-          </span>
-        </div>
-        <h2>Your DecoyKey Smart Account is live on Stellar Testnet.</h2>
-        <p className="subtitle">
-          Both WebAuthn credentials and the hardened DuressPolicy were installed
-          atomically in the contract constructor and verified via RPC.
-        </p>
-        <div className="divider" />
-        <div className="kv-table">
-          <div className="kv-key">Smart Account</div>
-          <div className="kv-val">
-            <a
-              href={explorerContractUrl(deployed.contractId)}
-              target="_blank"
-              rel="noreferrer"
+      <div className="narrow-container">
+        <div className="panel stack-md">
+          <div className="row">
+            <span className="tag tag-verified">
+              <span className="tag-dot" />
+              Verified on Stellar Testnet
+            </span>
+          </div>
+
+          <div>
+            <h1 className="section-title">Smart account deployed</h1>
+            <p className="subtitle">
+              Both WebAuthn credentials and the hardened DuressPolicy were
+              installed atomically in the contract constructor and verified via
+              RPC.
+            </p>
+          </div>
+
+          <div className="divider-tight" />
+
+          <div className="kv-table">
+            <div className="kv-key">Smart Account</div>
+            <div className="kv-val">
+              <a
+                className="row"
+                style={{ gap: 5 }}
+                href={explorerContractUrl(deployed.contractId)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {deployed.contractId}
+                <ExternalLinkIcon size={12} />
+              </a>
+            </div>
+            <div className="kv-key">Testnet Balance</div>
+            <div className="kv-val">{deployed.snapshot.balanceXlm} XLM</div>
+            <div className="kv-key">Policy State</div>
+            <div className="kv-val">
+              {deployed.snapshot.policyState.locked ? "LOCKED" : "UNLOCKED"}
+            </div>
+            <div className="kv-key">Recovery Address</div>
+            <div className="kv-val">{deployed.walletMeta.recoveryAddress}</div>
+            <div className="kv-key">Recovery Timelock</div>
+            <div className="kv-val">
+              {deployed.snapshot.policyState.recoveryDelayLedgers} ledgers
+            </div>
+          </div>
+
+          <div className="divider-tight" />
+
+          <div className="row">
+            <button
+              id="btn-enter-dashboard"
+              className="btn btn-primary"
+              onClick={() =>
+                onCreated(deployed.walletMeta, deployed.snapshot, [
+                  {
+                    type: "Deploy Smart Account",
+                    status: "SETTLED",
+                    hash: deployed.deployTx,
+                    detail:
+                      "Atomic constructor: 2 WebAuthn signers and DuressPolicy",
+                  },
+                  {
+                    type: "Friendbot Funding",
+                    status: "SETTLED",
+                    hash: deployed.fundTx,
+                    detail: "50 XLM (Testnet)",
+                  },
+                ])
+              }
             >
-              {deployed.contractId}
-            </a>
-          </div>
-          <div className="kv-key">Testnet Balance</div>
-          <div className="kv-val">{deployed.snapshot.balanceXlm} XLM</div>
-          <div className="kv-key">On-Chain Status</div>
-          <div className="kv-val">
-            {deployed.snapshot.policyState.locked ? "LOCKED" : "UNLOCKED"}
-          </div>
-          <div className="kv-key">Recovery Address</div>
-          <div className="kv-val">{deployed.walletMeta.recoveryAddress}</div>
-          <div className="kv-key">Recovery Timelock</div>
-          <div className="kv-val">
-            {deployed.snapshot.policyState.recoveryDelayLedgers} ledgers
+              Open Wallet Dashboard
+            </button>
           </div>
         </div>
-        <div className="divider" />
-        <button
-          id="btn-enter-dashboard"
-          className="btn btn-primary"
-          onClick={() =>
-            onCreated(deployed.walletMeta, deployed.snapshot, [
-              {
-                type: "Deploy Smart Account",
-                status: "SETTLED",
-                hash: deployed.deployTx,
-                detail: "Atomic constructor: 2 WebAuthn signers + DuressPolicy",
-              },
-              {
-                type: "Friendbot Funding",
-                status: "SETTLED",
-                hash: deployed.fundTx,
-                detail: "50 XLM (Testnet)",
-              },
-            ])
-          }
-        >
-          Open Wallet Dashboard
-        </button>
       </div>
     );
   }
 
   return (
-    <div className="stack">
+    <div className="narrow-container stack-md">
       <div className="row-between">
         <div>
-          <h2>Create Protected Wallet</h2>
+          <span className="eyebrow">Account Provisioning</span>
+          <h1 className="section-title" style={{ marginTop: 4 }}>
+            Create a protected wallet
+          </h1>
           <p className="subtitle">
-            Register two independent WebAuthn credentials and a separate
-            recovery address. All protections are installed atomically at
-            contract creation.
+            Register two separate WebAuthn credentials and a recovery address.
+            Post-birth signer changes are disabled on-chain, so all credentials
+            are bound atomically at deployment.
           </p>
         </div>
         <button className="btn btn-ghost" onClick={onBack} disabled={busy}>
@@ -198,24 +218,35 @@ export function CreateWalletScreen({ onBack, onCreated }) {
         </button>
       </div>
 
-      {error && <div className="notice notice-error">{error}</div>}
-      {progress && <div className="notice notice-warn">{progress}</div>}
+      {error && (
+        <div className="notice notice-error" role="alert">
+          {error}
+        </div>
+      )}
 
-      <div className="step-list">
+      {progress && (
+        <div className="panel-subtle stack-xs" role="status" aria-live="polite">
+          <span className="muted" style={{ color: "var(--accent-brass)" }}>
+            {progress}
+          </span>
+          <Skeleton width="65%" height={10} />
+        </div>
+      )}
+
+      <div className="panel">
         {/* Step 1: Normal Passkey */}
-        <div className={`step-item ${normalCred ? "step-item-done" : ""}`}>
-          <div className="step-header">
-            <span className="step-num">Step 1 · Normal Passkey</span>
-            {normalCred && (
-              <span className="pill pill-unlocked">Registered</span>
-            )}
+        <div className="step-row">
+          <div className="row-between" style={{ marginBottom: 6 }}>
+            <span className="eyebrow">01 / Normal Passkey</span>
+            {normalCred && <span className="tag tag-verified">Registered</span>}
           </div>
-          <p className="muted" style={{ margin: "0 0 12px" }}>
-            Used for ordinary outgoing transfers while the wallet is unlocked.
+          <p className="subtitle" style={{ marginBottom: 14 }}>
+            Primary credential used for ordinary outgoing XLM transfers while
+            the wallet is unlocked.
           </p>
           {normalCred ? (
-            <div className="mono">
-              Credential ID: {truncateMiddle(normalCred.credentialId, 12, 8)}
+            <div className="mono muted">
+              Credential ID: {truncateMiddle(normalCred.credentialId, 14, 10)}
             </div>
           ) : (
             <button
@@ -224,27 +255,26 @@ export function CreateWalletScreen({ onBack, onCreated }) {
               onClick={handleRegisterNormal}
               disabled={busy}
             >
+              <KeyIcon size={14} />
               Register Normal Passkey
             </button>
           )}
         </div>
 
-        {/* Step 2: Duress Passkey */}
-        <div className={`step-item ${duressCred ? "step-item-done" : ""}`}>
-          <div className="step-header">
-            <span className="step-num">Step 2 · Separate Duress Passkey</span>
-            {duressCred && (
-              <span className="pill pill-unlocked">Registered</span>
-            )}
+        {/* Step 2: Separate Duress Passkey */}
+        <div className="step-row">
+          <div className="row-between" style={{ marginBottom: 6 }}>
+            <span className="eyebrow">02 / Separate Duress Passkey</span>
+            {duressCred && <span className="tag tag-verified">Registered</span>}
           </div>
-          <p className="muted" style={{ margin: "0 0 12px" }}>
+          <p className="subtitle" style={{ marginBottom: 14 }}>
             An independently registered passkey credential (distinct from Step
-            1). Authenticating with this credential triggers a persistent
-            on-chain lockdown.
+            01). Authenticating with this credential activates a persistent
+            on-chain restriction.
           </p>
           {duressCred ? (
-            <div className="mono">
-              Credential ID: {truncateMiddle(duressCred.credentialId, 12, 8)}
+            <div className="mono muted">
+              Credential ID: {truncateMiddle(duressCred.credentialId, 14, 10)}
             </div>
           ) : (
             <button
@@ -253,33 +283,29 @@ export function CreateWalletScreen({ onBack, onCreated }) {
               onClick={handleRegisterDuress}
               disabled={busy || !normalCred}
             >
+              <KeyIcon size={14} />
               Register Duress Passkey
             </button>
           )}
         </div>
 
         {/* Step 3: Recovery Address */}
-        <div
-          className={`step-item ${
-            isValidGAddress(recoveryAddress) ? "step-item-done" : ""
-          }`}
-        >
-          <div className="step-header">
-            <span className="step-num">Step 3 · Recovery Address</span>
+        <div className="step-row">
+          <div className="row-between" style={{ marginBottom: 6 }}>
+            <span className="eyebrow">03 / Recovery Address</span>
             {isValidGAddress(recoveryAddress) && (
-              <span className="pill pill-unlocked">Configured</span>
+              <span className="tag tag-verified">Configured</span>
             )}
           </div>
-          <p className="muted" style={{ margin: "0 0 12px" }}>
-            A separate Stellar Testnet G-address authorized strictly to request
-            and complete timelocked recovery ({CONFIG.defaultRecoveryDelayLedgers}{" "}
-            ledgers). It is never added as a spending signer on the smart
-            account.
+          <p className="subtitle" style={{ marginBottom: 14 }}>
+            A separate Stellar Testnet G-address authorized solely to request
+            and complete recovery after {CONFIG.defaultRecoveryDelayLedgers}{" "}
+            ledgers. It is never added as a spending signer.
           </p>
-          <div className="stack">
+          <div className="stack-sm">
             <div className="field">
               <label htmlFor="recovery-address-input">
-                Recovery Public Address (G…)
+                Recovery Public Address (G...)
               </label>
               <input
                 id="recovery-address-input"
@@ -301,34 +327,33 @@ export function CreateWalletScreen({ onBack, onCreated }) {
                 onClick={handleGenerateRecovery}
                 disabled={busy}
               >
-                Generate &amp; Fund Testnet Recovery Account
+                Generate Funded Testnet Recovery Account
               </button>
             </div>
 
             {generatedSecret && (
-              <div className="notice notice-warn stack">
+              <div className="notice notice-warn stack-sm">
                 <div>
                   <strong>Save this Testnet recovery secret now.</strong>{" "}
-                  DecoyKey never stores private keys or recovery secrets. You
-                  will need this secret to test recovery after activating duress
-                  mode.
+                  DecoyKey never stores private keys or recovery secrets. Losing
+                  this secret while locked results in permanent lockdown.
                 </div>
                 <div className="row">
                   <code id="recovery-secret-display" className="mono">
                     {secretRevealed
                       ? generatedSecret
-                      : "S•••••••••••••••••••••••••••••••••••••••••••••••••••••••"}
+                      : "S*******************************************************"}
                   </code>
                   <button
                     id="btn-toggle-secret"
-                    className="btn"
+                    className="btn btn-sm"
                     onClick={() => setSecretRevealed((v) => !v)}
                   >
                     {secretRevealed ? "Hide" : "Reveal"}
                   </button>
                   <button
                     id="btn-copy-secret"
-                    className="btn"
+                    className="btn btn-sm"
                     onClick={() =>
                       navigator.clipboard?.writeText(generatedSecret)
                     }
@@ -343,7 +368,8 @@ export function CreateWalletScreen({ onBack, onCreated }) {
                     checked={secretSavedAck}
                     onChange={(e) => setSecretSavedAck(e.target.checked)}
                   />
-                  I have saved this Testnet recovery secret outside the browser.
+                  I have stored this Testnet recovery secret outside the
+                  browser.
                 </label>
               </div>
             )}
@@ -351,16 +377,14 @@ export function CreateWalletScreen({ onBack, onCreated }) {
         </div>
 
         {/* Step 4: Atomic Deploy */}
-        <div className="step-item">
-          <div className="step-header">
-            <span className="step-num">
-              Step 4 · Atomic On-Chain Deployment
-            </span>
+        <div className="step-row">
+          <div className="row-between" style={{ marginBottom: 6 }}>
+            <span className="eyebrow">04 / Atomic Deployment</span>
           </div>
-          <p className="muted" style={{ margin: "0 0 12px" }}>
+          <p className="subtitle" style={{ marginBottom: 14 }}>
             Deploys an unmodified OpenZeppelin v0.8.0 smart account with both
-            WebAuthn credentials and hardened DuressPolicy in one constructor
-            transaction, then funds it with 50 Testnet XLM.
+            credentials and DuressPolicy in one transaction, then funds it with
+            50 Testnet XLM.
           </p>
           <button
             id="btn-deploy-wallet"
@@ -374,7 +398,7 @@ export function CreateWalletScreen({ onBack, onCreated }) {
               (Boolean(generatedSecret) && !secretSavedAck)
             }
           >
-            Deploy &amp; Verify Smart Account
+            {busy ? "Deploying Smart Account..." : "Deploy and Verify Account"}
           </button>
         </div>
       </div>

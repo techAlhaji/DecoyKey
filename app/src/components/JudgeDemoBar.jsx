@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { explorerContractUrl, explorerTxUrl, truncateMiddle } from "../config.js";
+import { ExternalLinkIcon, LockIcon } from "./Icons.jsx";
 
 export function JudgeDemoBar({
   wallet,
@@ -19,6 +20,17 @@ export function JudgeDemoBar({
 
   const locked = snapshot?.policyState?.locked ?? false;
 
+  useEffect(() => {
+    if (!drawerOpen) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape") {
+        setDrawerOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
   async function handleProbeLocked() {
     setProbeBusy(true);
     setProbeResult(null);
@@ -33,13 +45,22 @@ export function JudgeDemoBar({
   return (
     <>
       {drawerOpen && (
-        <div id="security-inspector-drawer" className="inspector-drawer">
-          <div className="inspector-header">
+        <div
+          id="security-inspector-drawer"
+          className="inspector-drawer stack-md"
+          role="dialog"
+          aria-label="Silent Security Log and On-Chain Inspector"
+        >
+          <div className="row-between">
             <div>
-              <h3>Silent Security Log &amp; On-Chain Inspector (Judge Only)</h3>
-              <p className="muted" style={{ margin: "2px 0 0" }}>
-                Main wallet UI remains Zero-Giveaway. All verifiable Testnet
-                proofs appear strictly inside this discreet inspector.
+              <span className="eyebrow">Judge Verification Drawer</span>
+              <h2 className="section-title" style={{ fontSize: 21, marginTop: 2 }}>
+                Silent Security Log and On-Chain Inspector
+              </h2>
+              <p className="muted" style={{ margin: "4px 0 0" }}>
+                The main wallet interface maintains a neutral appearance.
+                Authoritative on-chain lock state and verifiable Testnet proofs
+                are surfaced only inside this inspector.
               </p>
             </div>
             <button
@@ -51,21 +72,21 @@ export function JudgeDemoBar({
             </button>
           </div>
 
-          <div className="divider" />
+          <div className="divider-tight" />
 
-          {/* Authoritative On-Chain Policy State */}
-          <div className="grid-2" style={{ marginBottom: 16 }}>
-            <div className="notice stack">
+          <div className="inspector-grid">
+            <div className="panel-subtle stack-sm">
               <div className="row-between">
-                <strong>On-Chain DuressPolicy State</strong>
+                <h3 className="panel-title">On-Chain DuressPolicy State</h3>
                 <span
                   id="inspector-lock-pill"
-                  className={`pill ${locked ? "pill-locked" : "pill-unlocked"}`}
+                  className={`tag ${locked ? "tag-restricted" : "tag-verified"}`}
                 >
-                  <span className="pill-dot" />
+                  <span className="tag-dot" />
                   {locked ? "LOCKED ON-CHAIN" : "UNLOCKED"}
                 </span>
               </div>
+
               {snapshot ? (
                 <div className="kv-table">
                   <div className="kv-key">Smart Account</div>
@@ -75,12 +96,13 @@ export function JudgeDemoBar({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {truncateMiddle(snapshot.contractId, 8, 6)}
+                      {truncateMiddle(snapshot.contractId, 8, 6)}{" "}
+                      <ExternalLinkIcon />
                     </a>
                   </div>
                   <div className="kv-key">Locked At Ledger</div>
                   <div className="kv-val">
-                    {locked ? `#${snapshot.policyState.lockedAtLedger}` : "—"}
+                    {locked ? `#${snapshot.policyState.lockedAtLedger}` : "None"}
                   </div>
                   <div className="kv-key">Timelock Delay</div>
                   <div className="kv-val">
@@ -92,27 +114,34 @@ export function JudgeDemoBar({
               )}
 
               {wallet && locked && (
-                <div className="row" style={{ marginTop: 6 }}>
-                  <button
-                    id="btn-inspector-probe-locked"
-                    className="btn btn-danger"
-                    onClick={handleProbeLocked}
-                    disabled={probeBusy}
-                  >
-                    {probeBusy
-                      ? "Verifying on-chain rejection…"
-                      : "Test Normal Transfer (Confirm Rejection)"}
-                  </button>
-                  <button
-                    id="btn-inspector-open-recovery"
-                    className="btn btn-primary"
-                    onClick={() => {
-                      setDrawerOpen(false);
-                      onOpenRecovery();
-                    }}
-                  >
-                    Open Recovery
-                  </button>
+                <div className="stack-xs" style={{ marginTop: 4 }}>
+                  <div className="muted">
+                    Protected outgoing transfers and account mutations are
+                    rejected by Soroban while locked.
+                  </div>
+                  <div className="row">
+                    <button
+                      id="btn-inspector-probe-locked"
+                      className="btn btn-sm btn-restricted"
+                      onClick={handleProbeLocked}
+                      disabled={probeBusy}
+                    >
+                      <LockIcon />
+                      {probeBusy
+                        ? "Verifying on-chain rejection..."
+                        : "Test Normal Transfer (Confirm Rejection)"}
+                    </button>
+                    <button
+                      id="btn-inspector-open-recovery"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        onOpenRecovery();
+                      }}
+                    >
+                      Open Recovery
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -133,104 +162,115 @@ export function JudgeDemoBar({
               )}
             </div>
 
-            <div className="notice stack">
-              <strong>Dual Stellar 2026 Primitive Proofs</strong>
+            <div className="panel-subtle stack-sm">
+              <h3 className="panel-title">Dual Stellar Testnet Proofs</h3>
               <div className="muted">
                 Every duress trigger produces two independently verifiable
                 Stellar Testnet transactions:
               </div>
               <ol className="muted" style={{ margin: 0, paddingLeft: 18 }}>
-                <li>
+                <li style={{ marginBottom: 6 }}>
                   <strong>On-Chain Vault Freeze Tx:</strong> OpenZeppelin v0.8.0
-                  Smart Account + <code>DuressPolicy::enforce()</code> setting{" "}
-                  <code>locked = true</code>.
+                  Smart Account +{" "}
+                  <span className="mono">DuressPolicy::enforce()</span> writing{" "}
+                  <span className="mono">locked = true</span>.
                 </li>
                 <li>
                   <strong>MPP 402 Emergency Dispatch Tx:</strong>{" "}
-                  <code>@stellar/mpp</code> Charge Mode settling{" "}
-                  <code>0.05 XLM</code> via HTTP <code>402 Payment Required</code>{" "}
-                  with zero external facilitator.
+                  <span className="mono">@stellar/mpp</span> Charge Mode settling{" "}
+                  <span className="mono">0.05 XLM</span> via HTTP{" "}
+                  <span className="mono">402 Payment Required</span> with zero
+                  external facilitator.
                 </li>
               </ol>
             </div>
           </div>
 
-          {/* Silent Security Log Entries */}
-          <h3 style={{ marginBottom: 10 }}>
-            Silent Security Log ({securityLog.length})
-          </h3>
-          {securityLog.length === 0 ? (
-            <div className="notice muted">
-              No silent duress dispatches recorded yet. Trigger Duress
-              (Credential B) to capture both the On-Chain Vault Freeze Tx and
-              the MPP 402 Emergency Dispatch Payment Tx.
-            </div>
-          ) : (
-            <div className="stack">
-              {securityLog.map((item, i) => (
-                <div key={`${item.id || i}`} className="step-item stack">
-                  <div className="row-between">
-                    <span className="step-num">
-                      {item.id || `EVENT-${i + 1}`} · {item.timestamp}
-                    </span>
-                    <span className="pill pill-locked">DURESS DISPATCHED</span>
-                  </div>
+          <div className="stack-sm">
+            <h3 className="panel-title">
+              Silent Security Log ({securityLog.length})
+            </h3>
+            {securityLog.length === 0 ? (
+              <div className="notice muted">
+                No silent duress dispatches recorded yet. Trigger Duress
+                (Credential B) to capture both the On-Chain Vault Freeze Tx and
+                the MPP 402 Emergency Dispatch Payment Tx.
+              </div>
+            ) : (
+              <div className="stack-sm">
+                {securityLog.map((item, i) => (
+                  <div
+                    key={`${item.id || i}`}
+                    className="panel-subtle stack-sm"
+                  >
+                    <div className="row-between">
+                      <span className="mono" style={{ color: "var(--text-secondary)" }}>
+                        {item.id || `EVENT-${i + 1}`} | {item.timestamp}
+                      </span>
+                      <span className="tag tag-restricted">
+                        <span className="tag-dot" />
+                        Duress Dispatched
+                      </span>
+                    </div>
 
-                  <div className="kv-table">
-                    <div className="kv-key">1) On-Chain Vault Freeze Tx</div>
-                    <div className="kv-val">
-                      {item.vaultFreezeTx ? (
-                        <a
-                          href={explorerTxUrl(item.vaultFreezeTx)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {item.vaultFreezeTx}
-                        </a>
-                      ) : (
-                        "—"
+                    <div className="kv-table">
+                      <div className="kv-key">1) On-Chain Vault Freeze Tx</div>
+                      <div className="kv-val">
+                        {item.vaultFreezeTx ? (
+                          <a
+                            href={explorerTxUrl(item.vaultFreezeTx)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {item.vaultFreezeTx} <ExternalLinkIcon />
+                          </a>
+                        ) : (
+                          "Pending"
+                        )}
+                      </div>
+
+                      <div className="kv-key">
+                        2) MPP 402 Dispatch Payment Tx (0.05 XLM)
+                      </div>
+                      <div className="kv-val">
+                        {item.mppPaymentTx ? (
+                          <a
+                            href={explorerTxUrl(item.mppPaymentTx)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {item.mppPaymentTx} <ExternalLinkIcon />
+                          </a>
+                        ) : (
+                          <span className="muted">
+                            {item.mppError || "Pending / MPP server offline"}
+                          </span>
+                        )}
+                      </div>
+
+                      {item.paymentReceipt && (
+                        <>
+                          <div className="kv-key">HTTP 402 Payment-Receipt</div>
+                          <div className="kv-val">
+                            <span className="mono">
+                              {JSON.stringify(item.paymentReceipt)}
+                            </span>
+                          </div>
+                        </>
                       )}
                     </div>
-
-                    <div className="kv-key">
-                      2) MPP 402 Dispatch Payment Tx (0.05 XLM)
-                    </div>
-                    <div className="kv-val">
-                      {item.mppPaymentTx ? (
-                        <a
-                          href={explorerTxUrl(item.mppPaymentTx)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {item.mppPaymentTx}
-                        </a>
-                      ) : (
-                        <span className="muted">
-                          {item.mppError || "Pending / MPP server offline"}
-                        </span>
-                      )}
-                    </div>
-
-                    {item.paymentReceipt && (
-                      <>
-                        <div className="kv-key">HTTP 402 Payment-Receipt</div>
-                        <div className="kv-val">
-                          <code>{JSON.stringify(item.paymentReceipt)}</code>
-                        </div>
-                      </>
-                    )}
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
       <div id="judge-demo-bar" className="judge-bar">
         <div className="judge-bar-inner">
           <span className="judge-label">
-            Judge Demo Bar {demoStatus ? `· ${demoStatus}` : ""}
+            Judge Demo Bar {demoStatus ? `| ${demoStatus}` : ""}
           </span>
           <div className="row">
             <button

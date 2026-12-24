@@ -5,13 +5,15 @@ import {
   explorerTxUrl,
   truncateMiddle,
 } from "../config.js";
+import { ExternalLinkIcon, RefreshIcon } from "./Icons.jsx";
+import { Skeleton } from "./Skeleton.jsx";
 
 /**
  * Zero-Giveaway Wallet Dashboard:
  * Never displays a "Duress Mode Active" or "LOCKED" alert inside the main wallet UI.
- * When locked on-chain, the wallet continues to render a clean, ordinary balance/activity view
- * while Soroban's DuressPolicy rejects outgoing transfers on-chain.
- * Verifiable lockdown and MPP 402 proofs live exclusively inside the discreet Judge Demo Bar inspector.
+ * Displays live Stellar Testnet RPC balance, account metadata, and session activity
+ * with calm skeleton loaders while RPC data is fetching.
+ * Verifiable lockdown and MPP 402 proofs live inside the discreet Judge Demo Bar inspector.
  */
 export function DashboardScreen({
   wallet,
@@ -25,115 +27,187 @@ export function DashboardScreen({
   onDisconnect,
 }) {
   return (
-    <div className="stack">
-      {/* Primary Balance & Actions Card (Zero-Giveaway) */}
-      <div className="card">
-        <div className="row-between">
-          <div>
-            <div className="muted">Stellar Testnet Balance (Live RPC)</div>
-            <div id="wallet-balance" className="balance-value">
-              {snapshot ? snapshot.balanceXlm : "—"}
-              <span className="balance-unit">XLM</span>
-            </div>
-            <div className="row" style={{ marginTop: 4 }}>
-              <a
-                className="mono"
-                href={explorerContractUrl(wallet.contractId)}
-                target="_blank"
-                rel="noreferrer"
+    <div className="dashboard-grid">
+      {/* Primary Left Column: Balance Ledger & Recent Activity */}
+      <div className="stack-lg">
+        <section className="balance-block" aria-label="Account balance">
+          <div className="row-between">
+            <span className="panel-title">Available Balance (Testnet RPC)</span>
+            <div className="row">
+              <button
+                id="btn-refresh-state"
+                className="btn btn-sm"
+                onClick={onRefresh}
+                disabled={loading}
               >
-                {wallet.contractId}
-              </a>
+                <RefreshIcon size={13} />
+                {loading ? "Syncing..." : "Refresh"}
+              </button>
+              <button className="btn btn-sm btn-ghost" onClick={onDisconnect}>
+                Disconnect
+              </button>
             </div>
+          </div>
+
+          <div id="wallet-balance" className="balance-figure">
+            {loading && !snapshot ? (
+              <Skeleton width={180} height={42} />
+            ) : (
+              <>
+                {snapshot ? snapshot.balanceXlm : "0"}
+                <span className="balance-unit">XLM</span>
+              </>
+            )}
+          </div>
+
+          <div className="row" style={{ marginBottom: 20 }}>
+            <a
+              className="mono row"
+              style={{ gap: 5, fontSize: 12 }}
+              href={explorerContractUrl(wallet.contractId)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {wallet.contractId}
+              <ExternalLinkIcon size={12} />
+            </a>
           </div>
 
           <div className="row">
             <button
-              id="btn-refresh-state"
-              className="btn"
-              onClick={onRefresh}
-              disabled={loading}
-            >
-              {loading ? "Syncing RPC…" : "Refresh RPC"}
-            </button>
-            <button className="btn btn-ghost" onClick={onDisconnect}>
-              Disconnect
-            </button>
-          </div>
-        </div>
-
-        <div className="divider" />
-
-        <div className="row">
-          <button
-            id="btn-open-transfer"
-            className="btn btn-primary"
-            onClick={onOpenTransfer}
-            disabled={!snapshot}
-          >
-            Send XLM
-          </button>
-
-          {!wallet.isJudgeDemo && (
-            <button
-              id="btn-open-duress"
-              className="btn"
-              onClick={onOpenDuress}
+              id="btn-open-transfer"
+              className="btn btn-primary"
+              onClick={onOpenTransfer}
               disabled={!snapshot}
             >
-              Secondary Credential
+              Send XLM
             </button>
-          )}
 
-          <button
-            id="btn-open-recovery"
-            className="btn"
-            onClick={onOpenRecovery}
-            disabled={!snapshot}
-          >
-            Account Settings
-          </button>
-        </div>
+            {!wallet.isJudgeDemo && (
+              <button
+                id="btn-open-duress"
+                className="btn"
+                onClick={onOpenDuress}
+                disabled={!snapshot}
+              >
+                Secondary Credential
+              </button>
+            )}
+
+            <button
+              id="btn-open-recovery"
+              className="btn"
+              onClick={onOpenRecovery}
+              disabled={!snapshot}
+            >
+              Recovery
+            </button>
+          </div>
+        </section>
+
+        {/* Activity Ledger */}
+        <section aria-label="Recent Testnet activity">
+          <div className="row-between" style={{ marginBottom: 14 }}>
+            <h2 className="panel-title">Recent Testnet Activity</h2>
+            <span className="muted mono" style={{ fontSize: 12 }}>
+              {txHistory.length} recorded
+            </span>
+          </div>
+
+          {txHistory.length === 0 ? (
+            <div className="panel-subtle muted">
+              No transactions recorded yet in this browser session.
+            </div>
+          ) : (
+            <div className="ledger-list">
+              {txHistory.map((tx, idx) => (
+                <div
+                  key={`${tx.hash || tx.timestamp}-${idx}`}
+                  className="ledger-row"
+                >
+                  <div>
+                    <div style={{ fontWeight: 500 }}>{tx.type}</div>
+                    <div className="muted">{tx.detail}</div>
+                  </div>
+                  <div className="row">
+                    <span
+                      className={`tag ${
+                        tx.status === "SETTLED"
+                          ? "tag-verified"
+                          : "tag-restricted"
+                      }`}
+                    >
+                      {tx.status}
+                    </span>
+                    {tx.hash && (
+                      <a
+                        className="mono row"
+                        style={{ gap: 4, fontSize: 12 }}
+                        href={explorerTxUrl(tx.hash)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {truncateMiddle(tx.hash, 6, 5)}
+                        <ExternalLinkIcon size={11} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Account Summary Cards (Zero-Giveaway) */}
-      <div className="grid-2">
-        <div className="card">
-          <h3 style={{ marginBottom: 12 }}>Account Details</h3>
+      {/* Right Column: Structured Account & Signer Specification */}
+      <aside className="stack-md" aria-label="Account configuration">
+        <div className="panel stack-sm">
+          <h2 className="panel-title">Contract Configuration</h2>
+          <div className="divider-tight" />
           <div className="kv-table">
             <div className="kv-key">Network</div>
             <div className="kv-val">Stellar Testnet</div>
             <div className="kv-key">Latest Ledger</div>
-            <div className="kv-val">{snapshot?.latestLedger ?? "—"}</div>
-            <div className="kv-key">Policy Module</div>
+            <div className="kv-val">
+              {loading && !snapshot ? (
+                <Skeleton width={90} height={14} />
+              ) : (
+                snapshot?.latestLedger ?? "Pending"
+              )}
+            </div>
+            <div className="kv-key">Policy Contract</div>
             <div className="kv-val">
               <a
+                className="row"
+                style={{ gap: 4 }}
                 href={explorerContractUrl(CONFIG.duressPolicyAddress)}
                 target="_blank"
                 rel="noreferrer"
               >
                 {truncateMiddle(CONFIG.duressPolicyAddress, 8, 6)}
+                <ExternalLinkIcon size={11} />
               </a>
             </div>
           </div>
         </div>
 
-        <div className="card">
-          <h3 style={{ marginBottom: 12 }}>Signer Configuration</h3>
+        <div className="panel stack-sm">
+          <h2 className="panel-title">Registered Credentials</h2>
+          <div className="divider-tight" />
           <div className="kv-table">
             <div className="kv-key">Primary Signer</div>
             <div className="kv-val">
               {wallet.isJudgeDemo
-                ? "Ed25519 Judge Demo Key (Normal)"
+                ? "Ed25519 Judge Demo (Normal)"
                 : truncateMiddle(wallet.normalCred.credentialId, 10, 6)}
             </div>
             <div className="kv-key">Secondary Signer</div>
             <div className="kv-val">
               {wallet.isJudgeDemo
-                ? "Ed25519 Judge Demo Key (Duress)"
+                ? "Ed25519 Judge Demo (Duress)"
                 : truncateMiddle(wallet.duressCred.credentialId, 10, 6)}
             </div>
-            <div className="kv-key">Recovery Addr</div>
+            <div className="kv-key">Recovery Address</div>
             <div className="kv-val">
               {truncateMiddle(
                 snapshot?.policyState?.recoveryAddress || wallet.recoveryAddress,
@@ -143,50 +217,7 @@ export function DashboardScreen({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Recent Transactions */}
-      <div className="card">
-        <div className="row-between" style={{ marginBottom: 12 }}>
-          <h3>Recent Testnet Activity</h3>
-          <span className="muted">{txHistory.length} recorded</span>
-        </div>
-        {txHistory.length === 0 ? (
-          <div className="muted">
-            No transactions recorded yet in this session.
-          </div>
-        ) : (
-          <div className="tx-list">
-            {txHistory.map((tx, idx) => (
-              <div key={`${tx.hash || tx.timestamp}-${idx}`} className="tx-row">
-                <div>
-                  <div style={{ fontWeight: 500 }}>{tx.type}</div>
-                  <div className="muted">{tx.detail}</div>
-                </div>
-                <div className="row">
-                  <span
-                    className={`pill ${
-                      tx.status === "SETTLED" ? "pill-unlocked" : "pill-locked"
-                    }`}
-                  >
-                    {tx.status}
-                  </span>
-                  {tx.hash && (
-                    <a
-                      className="mono"
-                      href={explorerTxUrl(tx.hash)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {truncateMiddle(tx.hash, 6, 6)}
-                    </a>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      </aside>
     </div>
   );
 }

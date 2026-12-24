@@ -64,6 +64,7 @@ flowchart TB
 - **Atomic Dual-Signer Constructor:** Both WebAuthn credentials and `DuressPolicy` are installed atomically in `__constructor`, avoiding `SmartAccountKit.connectWallet()`'s single-signer constructor constraint and eliminating any post-birth window where `add_signer` or `approve` could be abused.
 - **On-Chain Default-Deny on Admin Operations:** `DuressPolicy::enforce()` unconditionally rejects `contract == smart_account` (`remove_policy`, `add_context_rule`, `remove_context_rule`, `update_context_rule_*`, `add_signer`, `upgrade`, `execute`), contract deployments, and `approve` even while unlocked.
 - **Frontend vs. On-Chain Enforcement:** Disabling transfer buttons in the locked UI is purely a UX convenience; the smart contract itself enforces every transfer, admin, and timelock restriction.
+- **Zero-Giveaway UI & Design System:** The frontend uses a custom private-vault fintech design system (`Newsreader`, `IBM Plex Sans`, and `IBM Plex Mono`, custom inline SVG icons, skeleton loaders for async RPC states, keyboard-accessible dialogs, and responsive layouts verified across `375px` to `1440px`). The main wallet view remains visually neutral when locked; authoritative on-chain lock status and dual Testnet proofs (Vault Freeze Tx + HTTP 402 MPP Charge Tx) appear exclusively inside the discreet **Judge Demo Bar -> Inspect Silent Security Log** drawer. Built-in **Terms of Service** and **Privacy Policy** pages are accessible from the site footer.
 
 ---
 
@@ -111,9 +112,21 @@ All addresses and transaction hashes below are **Stellar Testnet** (`Test SDF Ne
 
 ## Screenshots
 
-| Welcome | Wallet Creation |
+### Redesigned Interface (Desktop, Mobile & Silent Security Inspector)
+
+| Welcome (1440px Desktop) | Wallet Creation (Atomic Dual-Passkey Stepper) |
 |---|---|
 | ![Welcome Screen](docs/screenshots/01-welcome.png) | ![Wallet Creation Screen](docs/screenshots/02-create-wallet.png) |
+
+| Silent Security Inspector & Dual Proofs | Terms of Service |
+|---|---|
+| ![Silent Security Inspector](docs/screenshots/09-inspector-drawer.png) | ![Terms of Service](docs/screenshots/10-terms-of-service.png) |
+
+| Welcome (390px Mobile) | |
+|---|---|
+| ![Welcome Mobile](docs/screenshots/08-welcome-mobile.png) | |
+
+### Live Testnet Flow Evidence (Stage 2 E2E)
 
 | Unlocked Dashboard (Live RPC) | Duress Activation |
 |---|---|
