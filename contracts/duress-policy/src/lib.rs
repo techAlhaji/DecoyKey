@@ -32,6 +32,7 @@ pub enum DuressError {
     RecoveryAlreadyRequested = 11,
     RecoveryNotRequested = 12,
     TimelockNotElapsed = 13,
+    AdminOperationNotAllowed = 14,
 }
 
 #[contracttype]
@@ -212,6 +213,30 @@ impl Policy for DuressPolicy {
             panic_with_error!(e, DuressError::AccountLocked);
         }
 
+        // Strict default-deny on ALL account-administration operations, upgrades, mediated `execute`,
+        // contract deployments, and direct policy-contract administration — EVEN WHILE UNLOCKED.
+        // This prevents NormalSigner or DuressSigner from removing DuressPolicy, adding policy-less
+        // or token-specific bypass rules, modifying/removing Rule 0, upgrading the smart account,
+        // or smuggling `approve` via `smart_account.execute(...)`.
+        match context {
+            Context::Contract(ContractContext {
+                ref contract,
+                ref fn_name,
+                ..
+            }) => {
+                if *contract == smart_account {
+                    panic_with_error!(e, DuressError::AdminOperationNotAllowed);
+                }
+                if *contract == e.current_contract_address()
+                    && !(has_duress && *fn_name == Symbol::new(e, "decoy_checkin"))
+                {
+                    panic_with_error!(e, DuressError::AdminOperationNotAllowed);
+                }
+            }
+            // Reject CreateContractHostFn / CreateContractWithCtorHostFn (deployments).
+            _ => panic_with_error!(e, DuressError::AdminOperationNotAllowed),
+        }
+
         // Duress activation path (takes precedence if duress signer is present).
         if has_duress {
             match context {
@@ -220,11 +245,6 @@ impl Policy for DuressPolicy {
                     fn_name,
                     args,
                 }) => {
-                    // Never allow duress signer to modify the smart account itself.
-                    if contract == smart_account {
-                        panic_with_error!(e, DuressError::DuressActionNotAllowed);
-                    }
-
                     let is_decoy_checkin = contract == e.current_contract_address()
                         && fn_name == Symbol::new(e, "decoy_checkin");
 
@@ -248,7 +268,6 @@ impl Policy for DuressPolicy {
                         panic_with_error!(e, DuressError::DuressActionNotAllowed);
                     }
                 }
-                // Never allow contract deployment under duress.
                 _ => panic_with_error!(e, DuressError::DuressActionNotAllowed),
             }
 
@@ -261,7 +280,9 @@ impl Policy for DuressPolicy {
             return;
         }
 
-        // Normal unlocked path: `has_normal == true`, `state.locked == false`, not `approve`.
+        // Normal unlocked path: `has_normal == true`, `state.locked == false`,
+        // not `approve`, not a smart-account admin/upgrade/execute call, not a policy admin call,
+        // and not a contract deployment.
     }
 
     fn uninstall(e: &Env, context_rule: ContextRule, smart_account: Address) {

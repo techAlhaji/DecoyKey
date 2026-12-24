@@ -626,3 +626,213 @@ fn test_14_and_15_authorized_recovery_succeeds_and_normal_transfer_resumes() {
     let res = check_auth_with(&f, &f.normal_signer, &f.normal_key, transfer_context(&f, 50_000_000));
     assert!(res.is_ok());
 }
+
+// =========================================================================
+// STAGE 1B: ADVERSARIAL ACCOUNT-ADMINISTRATION & BYPASS TESTS
+// =========================================================================
+
+// 16. Removing DuressPolicy while UNLOCKED fails on-chain (#14 AdminOperationNotAllowed).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_16_remove_policy_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "remove_policy"),
+        args: vec![&f.e, 0u32.into_val(&f.e), 0u32.into_val(&f.e)],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 17. Adding a policy-less Default context rule while UNLOCKED fails (#14).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_17_add_policyless_default_rule_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "add_context_rule"),
+        args: vec![
+            &f.e,
+            ContextRuleType::Default.into_val(&f.e),
+            String::from_str(&f.e, "bypass").into_val(&f.e),
+        ],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 18. Adding a token-specific CallContract(token) rule without DuressPolicy fails (#14).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_18_add_token_specific_bypass_rule_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "add_context_rule"),
+        args: vec![
+            &f.e,
+            ContextRuleType::CallContract(f.token_id.clone()).into_val(&f.e),
+            String::from_str(&f.e, "token_bypass").into_val(&f.e),
+        ],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 19. Modifying or removing protected Rule 0 (remove_context_rule / update_context_rule_valid_until / add_signer) fails (#14).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_19a_remove_protected_rule_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "remove_context_rule"),
+        args: vec![&f.e, 0u32.into_val(&f.e)],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_19b_modify_rule_valid_until_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "update_context_rule_valid_until"),
+        args: vec![&f.e, 0u32.into_val(&f.e), Some(105u32).into_val(&f.e)],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_19c_add_signer_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "add_signer"),
+        args: vec![&f.e, 0u32.into_val(&f.e), f.alt_signer.clone().into_val(&f.e)],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 20. Attempting smart-account `upgrade` while UNLOCKED fails (#14).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_20_account_upgrade_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "upgrade"),
+        args: vec![&f.e],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 21. Attempting mediated `smart_account.execute(...)` (e.g. to smuggle `approve`) fails (#14).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_21_mediated_execute_while_unlocked_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "execute"),
+        args: vec![
+            &f.e,
+            f.token_id.clone().into_val(&f.e),
+            symbol_short!("approve").into_val(&f.e),
+        ],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 22. NormalSigner attempting direct DuressPolicy administration (uninstall / install) fails (#14).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_22_normal_signer_direct_policy_uninstall_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.policy_id.clone(),
+        fn_name: Symbol::new(&f.e, "uninstall"),
+        args: vec![&f.e],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 23. DuressSigner attempting privileged administration (upgrade / remove_policy) fails (#14).
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn test_23_duress_signer_privileged_admin_fails() {
+    let f = setup();
+    let ctx = Context::Contract(ContractContext {
+        contract: f.account_id.clone(),
+        fn_name: Symbol::new(&f.e, "upgrade"),
+        args: vec![&f.e],
+    });
+    let _ = check_auth_with(&f, &f.duress_signer, &f.duress_key, ctx);
+}
+
+// 24. Alternative signer attempting unlocked transfer fails (#4 UnauthorizedSigner).
+#[test]
+#[should_panic(expected = "Error(Contract, #4)")]
+fn test_24_alternative_signer_unlocked_transfer_fails() {
+    let f = setup();
+    let _ = check_auth_with(&f, &f.alt_signer, &f.alt_key, transfer_context(&f, 1_000_000));
+}
+
+// 25. SEP-41 `burn` fails after lockdown (#5 AccountLocked).
+#[test]
+#[should_panic(expected = "Error(Contract, #5)")]
+fn test_25_burn_fails_after_lockdown() {
+    let f = setup();
+    activate_duress(&f);
+    let ctx = Context::Contract(ContractContext {
+        contract: f.token_id.clone(),
+        fn_name: symbol_short!("burn"),
+        args: vec![
+            &f.e,
+            f.account_id.into_val(&f.e),
+            1_000_000i128.into_val(&f.e),
+        ],
+    });
+    let _ = check_auth_with(&f, &f.normal_signer, &f.normal_key, ctx);
+}
+
+// 26. Recovery cannot bypass timelock by calling complete_recovery without request_recovery (#12).
+#[test]
+#[should_panic(expected = "Error(Contract, #12)")]
+fn test_26_recovery_complete_without_request_fails() {
+    let f = setup();
+    activate_duress(&f);
+    let policy = DuressPolicyClient::new(&f.e, &f.policy_id);
+    policy
+        .mock_auths(&[MockAuth {
+            address: &f.recovery_addr,
+            invoke: &MockAuthInvoke {
+                contract: &f.policy_id,
+                fn_name: "complete_recovery",
+                args: (&f.account_id,).into_val(&f.e),
+                sub_invokes: &[],
+            },
+        }])
+        .complete_recovery(&f.account_id);
+}
+
+// 27. Recovery address cannot perform unrelated account administration (add_context_rule on smart_account).
+#[test]
+#[should_panic]
+fn test_27_recovery_cannot_perform_account_administration() {
+    let f = setup();
+    let acct_client = TestSmartAccountClient::new(&f.e, &f.account_id);
+    acct_client
+        .mock_auths(&[MockAuth {
+            address: &f.recovery_addr,
+            invoke: &MockAuthInvoke {
+                contract: &f.account_id,
+                fn_name: "remove_policy",
+                args: (0u32, 0u32).into_val(&f.e),
+                sub_invokes: &[],
+            },
+        }])
+        .remove_policy(&0u32, &0u32);
+}
+
