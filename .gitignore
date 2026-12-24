@@ -1,0 +1,8 @@
+# Rust / Soroban build artifacts
+/target/
+**/test_snapshots/
+
+# Node dependencies & env
+node_modules/
+.env
+.env.local

@@ -1,0 +1,11 @@
+{
+  "name": "decoykey-stage1a-verify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "smart-account-kit": "0.11.1",
+    "smart-account-kit-bindings": "0.6.0"
+  }
+}
