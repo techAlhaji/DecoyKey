@@ -84,13 +84,32 @@ export function isValidGAddress(addr) {
 }
 
 export async function fundTestnetFriendbot(publicKey) {
-  const res = await fetch(
-    `${CONFIG.friendbotUrl}?addr=${encodeURIComponent(publicKey)}`
-  );
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Testnet Friendbot failed (${res.status}): ${text}`);
+  const maxAttempts = 4;
+  let lastErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(
+        `${CONFIG.friendbotUrl}?addr=${encodeURIComponent(publicKey)}`
+      );
+      if (res.ok) return;
+      const text = await res.text().catch(() => "");
+      if (res.status === 400 && text.includes("createAccountAlreadyExist")) {
+        return;
+      }
+      const isTransient = res.status >= 500 || res.status === 429;
+      lastErr = new Error(
+        `Testnet Friendbot returned HTTP ${res.status} (transient Stellar Testnet faucet error). Please try again in a moment.`
+      );
+      if (!isTransient || attempt === maxAttempts) {
+        throw lastErr;
+      }
+    } catch (err) {
+      lastErr = err;
+      if (attempt === maxAttempts) throw lastErr;
+    }
+    await sleep(1200 * attempt);
   }
+  throw lastErr;
 }
 
 /**
