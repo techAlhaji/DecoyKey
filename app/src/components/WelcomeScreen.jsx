@@ -60,12 +60,11 @@ export function WelcomeScreen({
       {/* Hero Composition */}
       <div className="welcome-grid">
         <section className="stack-md enter-1" aria-labelledby="welcome-heading">
-          <div className="row">
-            <span className="tag tag-testnet">
-              <span className="tag-dot" />
-              Stellar Testnet
-            </span>
-            <span className="eyebrow">Soroban Smart Account</span>
+          <div className="kicker">
+            <span className="kicker-rule" aria-hidden="true" />
+            <span className="kicker-accent">Soroban Smart Account</span>
+            <span className="muted">/</span>
+            <span>Stellar Testnet</span>
           </div>
 
           <h1 id="welcome-heading" className="display-title">

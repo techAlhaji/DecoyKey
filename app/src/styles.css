@@ -142,8 +142,63 @@ a:hover {
 .topbar-nav {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 18px;
   flex-wrap: wrap;
+}
+
+.meta-readout {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.meta-readout-key {
+  color: var(--text-muted);
+}
+
+.meta-readout-val {
+  color: var(--text-secondary);
+}
+
+.meta-readout-val.is-testnet {
+  color: var(--accent-brass);
+}
+
+.meta-readout-val.is-connected {
+  color: var(--status-verified);
+}
+
+.meta-sep {
+  width: 1px;
+  height: 14px;
+  background-color: var(--border-hairline);
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.kicker-rule {
+  display: inline-block;
+  width: 18px;
+  height: 1px;
+  background-color: var(--accent-brass);
+}
+
+.kicker-accent {
+  color: var(--accent-brass);
 }
 
 .main-container {

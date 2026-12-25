@@ -275,15 +275,20 @@ export function App() {
           </button>
 
           <nav className="topbar-nav" aria-label="Network and connection status">
-            <span className="tag tag-testnet">
-              <span className="tag-dot" />
-              Stellar Testnet
+            <span className="meta-readout">
+              <span className="meta-readout-key">Network</span>
+              <span className="meta-readout-val is-testnet">
+                Stellar Testnet
+              </span>
             </span>
             {wallet && (
-              <span className="tag tag-verified">
-                <span className="tag-dot" />
-                Connected
-              </span>
+              <>
+                <span className="meta-sep" aria-hidden="true" />
+                <span className="meta-readout">
+                  <span className="meta-readout-key">Session</span>
+                  <span className="meta-readout-val is-connected">Active</span>
+                </span>
+              </>
             )}
           </nav>
         </div>
