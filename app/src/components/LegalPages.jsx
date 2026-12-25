@@ -180,7 +180,7 @@ export function PrivacyPolicyView({ onBack }) {
             events and settle HTTP 402 Testnet charges.
           </li>
           <li>
-            Google Fonts to load the Newsreader, IBM Plex Sans, and IBM Plex
+            Google Fonts to load the Playfair Display, Montserrat, and JetBrains
             Mono typefaces.
           </li>
         </ul>

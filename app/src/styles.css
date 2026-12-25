@@ -1,7 +1,7 @@
 /* ==========================================================================
    DecoyKey Design System
    Private-Vault Editorial Fintech
-   Typography: Newsreader (display) + IBM Plex Sans (UI) + IBM Plex Mono (data)
+   Typography: Playfair Display (display) + Montserrat (UI) + JetBrains Mono (data)
    ========================================================================== */
 
 :root {
@@ -11,33 +11,33 @@
   --bg-raised: #1a1d23;
   --bg-input: #0b0c0f;
 
-  /* Borders */
-  --border-hairline: #232730;
-  --border-strong: #343946;
+  /* Crisp Architectural Borders */
+  --border-hairline: #282d38;
+  --border-strong: #3d4454;
 
-  /* Text Hierarchy */
-  --text-primary: #ece9e2;
-  --text-secondary: #a5a29a;
-  --text-muted: #75726b;
+  /* High-Contrast Text Hierarchy */
+  --text-primary: #f4f1ea;
+  --text-secondary: #c4bfb6;
+  --text-muted: #969188;
 
   /* Restrained Functional Accents */
-  --accent-brass: #c99a3b;
-  --accent-brass-hover: #d8aa4c;
-  --accent-brass-tint: rgba(201, 154, 59, 0.1);
-  --accent-brass-border: rgba(201, 154, 59, 0.36);
+  --accent-brass: #e0b04f;
+  --accent-brass-hover: #ecc066;
+  --accent-brass-tint: rgba(224, 176, 79, 0.12);
+  --accent-brass-border: rgba(224, 176, 79, 0.44);
 
-  --status-verified: #56a675;
-  --status-verified-tint: rgba(86, 166, 117, 0.1);
-  --status-verified-border: rgba(86, 166, 117, 0.34);
+  --status-verified: #68c28c;
+  --status-verified-tint: rgba(104, 194, 140, 0.12);
+  --status-verified-border: rgba(104, 194, 140, 0.4);
 
-  --status-restricted: #c45751;
-  --status-restricted-tint: rgba(196, 87, 81, 0.11);
-  --status-restricted-border: rgba(196, 87, 81, 0.38);
+  --status-restricted: #e67872;
+  --status-restricted-tint: rgba(230, 120, 114, 0.12);
+  --status-restricted-border: rgba(230, 120, 114, 0.44);
 
-  /* Typography */
-  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
-  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Bold, Sharp Typography Pairing */
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Deliberate Non-Uniform Radius Scale */
   --radius-xs: 2px;
@@ -67,9 +67,12 @@ body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.58;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
 
@@ -122,8 +125,8 @@ a:hover {
   color: var(--text-primary);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 800;
   letter-spacing: 0.01em;
 }
 
@@ -151,7 +154,8 @@ a:hover {
   align-items: baseline;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -183,8 +187,8 @@ a:hover {
   align-items: center;
   gap: 10px;
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--text-secondary);
@@ -192,8 +196,8 @@ a:hover {
 
 .kicker-rule {
   display: inline-block;
-  width: 18px;
-  height: 1px;
+  width: 22px;
+  height: 2px;
   background-color: var(--accent-brass);
 }
 
@@ -220,9 +224,9 @@ a:hover {
 
 .display-title {
   font-family: var(--font-display);
-  font-size: clamp(32px, 4.4vw, 46px);
-  font-weight: 500;
-  line-height: 1.12;
+  font-size: clamp(36px, 4.6vw, 54px);
+  font-weight: 800;
+  line-height: 1.08;
   letter-spacing: -0.02em;
   margin: 0;
   color: var(--text-primary);
@@ -230,9 +234,9 @@ a:hover {
 
 .section-title {
   font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 500;
-  line-height: 1.22;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.18;
   letter-spacing: -0.015em;
   margin: 0;
 }
@@ -240,7 +244,7 @@ a:hover {
 .panel-title {
   font-family: var(--font-sans);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-secondary);
@@ -249,35 +253,39 @@ a:hover {
 
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--accent-brass);
 }
 
 .lead {
-  font-size: 16px;
+  font-size: 17px;
+  font-weight: 500;
   line-height: 1.62;
   color: var(--text-secondary);
   margin: 14px 0 0;
 }
 
 .subtitle {
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.56;
   color: var(--text-secondary);
   margin: 6px 0 0;
 }
 
 .muted {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 500;
 }
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -365,8 +373,8 @@ a:hover {
 
 .balance-figure {
   font-family: var(--font-mono);
-  font-size: clamp(32px, 5vw, 44px);
-  font-weight: 500;
+  font-size: clamp(36px, 5vw, 50px);
+  font-weight: 700;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -376,8 +384,8 @@ a:hover {
 
 .balance-unit {
   font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 700;
   color: var(--text-muted);
   margin-left: 8px;
   letter-spacing: 0.04em;
@@ -449,12 +457,12 @@ a:hover {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: 44px;
+  padding: 0 18px;
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 700;
   cursor: pointer;
   border: 1px solid var(--border-strong);
   background-color: var(--bg-raised);
@@ -480,7 +488,7 @@ a:hover {
   background-color: var(--accent-brass);
   border-color: var(--accent-brass);
   color: #0e0f12;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .btn-primary:hover:not(:disabled) {
