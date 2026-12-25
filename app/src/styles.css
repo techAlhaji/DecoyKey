@@ -1143,6 +1143,12 @@ a:hover {
 }
 
 @media (max-width: 900px) {
+  .display-title {
+    font-size: clamp(32px, 5.2vw, 44px);
+  }
+  .section-title {
+    font-size: 26px;
+  }
   .section-header-split,
   .explainer-detail-grid,
   .brief-grid,
@@ -1159,6 +1165,61 @@ a:hover {
 }
 
 @media (max-width: 640px) {
+  html,
+  body {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .brand-btn {
+    font-size: 15px;
+  }
+  .meta-readout {
+    font-size: 10.5px;
+    gap: 6px;
+  }
+  .kicker,
+  .eyebrow,
+  .panel-title {
+    font-size: 11px;
+  }
+  .display-title {
+    font-size: clamp(27px, 7.4vw, 33px);
+    line-height: 1.12;
+  }
+  .section-title {
+    font-size: 22px;
+    line-height: 1.22;
+  }
+  .lead {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .subtitle {
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .muted,
+  .mono {
+    font-size: 12.5px;
+  }
+  .balance-figure {
+    font-size: 32px;
+  }
+  .balance-unit {
+    font-size: 14px;
+  }
+  .btn {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 13.5px;
+  }
+  .input {
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .notice {
+    font-size: 12.5px;
+  }
   .editorial-section {
     padding-top: 44px;
     margin-top: 44px;
